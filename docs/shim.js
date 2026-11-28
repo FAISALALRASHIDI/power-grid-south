@@ -95,37 +95,59 @@ auth.onAuthStateChanged(async function(u){
 });
 
 /* ---------- Drive (replaces Claude's Google Drive connector) ---------- */
-var drvApp=null,TOKK='pgi_gtok';
+var drvApp=null,TOKK='pgi_gtok2';
 function savedTok(){try{var t=JSON.parse(sessionStorage.getItem(TOKK)||'null');if(t&&t.exp>Date.now()+60000)return t.tok}catch(e){}return null}
 async function driveToken(){
  var t=savedTok();if(t)return t;
  if(!drvApp)drvApp=firebase.initializeApp(CFG,'drive');
- var p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/drive.readonly');
+ var p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/drive.file');
  p.setCustomParameters({login_hint:me&&me.email||'',prompt:'select_account'});
  var r;try{r=await drvApp.auth().signInWithPopup(p)}catch(x){throw {code:'consent_required',message:authErr(x)}}
  var tok=r.credential&&r.credential.accessToken;drvApp.auth().signOut().catch(function(){});
  if(!tok)throw {code:'consent_required'};
  try{sessionStorage.setItem(TOKK,JSON.stringify({tok:tok,exp:Date.now()+50*60000}))}catch(e){}
  return tok}
-async function gapi(path,opt){var tok=await driveToken();
+async function driveApi(path,opt){var tok=await driveToken();
  var r=await fetch('https://www.googleapis.com/drive/v3/'+path,{headers:{Authorization:'Bearer '+tok}});
  if(r.status===401){try{sessionStorage.removeItem(TOKK)}catch(e){}throw {code:'needs_reauth'}}
- if(!r.ok){var t='';try{t=(await r.json()).error.message}catch(e){}throw {code:'tool_error',message:'Drive '+r.status+' '+t}}
+ if(!r.ok){var t='';try{t=(await r.json()).error.message}catch(e){}throw {code:r.status===404?'not_found':'tool_error',status:r.status,message:'Drive '+r.status+' '+t}}
  return opt&&opt.raw?r:r.json()}
+
+/* Google file picker: the site only ever sees the file the user picks (drive.file scope, no Google warning) */
+var XL='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function loadScript(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej({code:'tool_error',message:'تعذّر تحميل نافذة اختيار الملف'})};document.head.appendChild(s)})}
+var pickerReady=null;
+function loadPicker(){return pickerReady||(pickerReady=(window.gapi?Promise.resolve():loadScript('https://apis.google.com/js/api.js')).then(function(){return new Promise(function(res){window.gapi.load('picker',{callback:res})})}))}
+async function pickFile(query){
+ var tok=await driveToken();await loadPicker();
+ return new Promise(function(res,rej){
+  var view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes(XL+',application/vnd.google-apps.spreadsheet').setMode(google.picker.DocsViewMode.LIST);
+  if(query)view.setQuery(String(query));
+  var pk=new google.picker.PickerBuilder().addView(view).setOAuthToken(tok).setDeveloperKey(CFG.apiKey).setAppId('724350222182')
+   .setLocale('ar').setTitle('اختر ملف Excel (Book.xlsx)')
+   .setCallback(function(d){var A=google.picker.Action;
+    if(d.action===A.PICKED){var f=d.docs[0];var o={id:f.id,title:f.name,name:f.name,mimeType:f.mimeType,modifiedTime:f.lastEditedUtc?new Date(f.lastEditedUtc).toISOString():''};
+     try{localStorage.setItem('pgi_drv',JSON.stringify({id:o.id,name:o.name}))}catch(e){}res(o)}
+    else if(d.action===A.CANCEL)rej({code:'tool_error',message:'لم يتم اختيار ملف'})}).build();
+  pk.setVisible(true)})}
+var pcss=document.createElement('style');pcss.textContent='.picker-dialog-bg{z-index:100000!important}.picker-dialog{z-index:100001!important}';document.head.appendChild(pcss);
 function b64(buf){var a=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<a.length;i+=CH)s+=String.fromCharCode.apply(null,a.subarray(i,i+CH));return btoa(s)}
 var MCP={callTool:async function(server,tool,input){
  input=input||{};
  if(tool==='search_files'){
   var q=String(input.query||'').replace(/\btitle\b/g,'name');
-  var j=await gapi('files?q='+encodeURIComponent(q)+'&orderBy='+encodeURIComponent(input.orderBy||'modifiedTime desc')+'&pageSize='+(input.pageSize||10)+'&fields=files(id,name,mimeType,modifiedTime,size)&supportsAllDrives=true&includeItemsFromAllDrives=true');
-  return {payload:{files:(j.files||[]).map(function(f){return {id:f.id,title:f.name,name:f.name,mimeType:f.mimeType,modifiedTime:f.modifiedTime,fileSize:f.size}})}}}
+  var j=await driveApi('files?q='+encodeURIComponent(q)+'&orderBy='+encodeURIComponent(input.orderBy||'modifiedTime desc')+'&pageSize='+(input.pageSize||10)+'&fields=files(id,name,mimeType,modifiedTime,size)&supportsAllDrives=true&includeItemsFromAllDrives=true');
+  var L=(j.files||[]).map(function(f){return {id:f.id,title:f.name,name:f.name,mimeType:f.mimeType,modifiedTime:f.modifiedTime,fileSize:f.size}});
+  if(!L.length){var m0=/contains '([^']*)'/.exec(String(input.query||''));L=[await pickFile(m0?m0[1]:'Book')]}
+  return {payload:{files:L}}}
  if(tool==='get_file_metadata'){
-  var m=await gapi('files/'+encodeURIComponent(input.fileId)+'?fields=id,name,mimeType,modifiedTime,size&supportsAllDrives=true');
+  var m=await driveApi('files/'+encodeURIComponent(input.fileId)+'?fields=id,name,mimeType,modifiedTime,size&supportsAllDrives=true');
   return {payload:{id:m.id,title:m.name,mimeType:m.mimeType,modifiedTime:m.modifiedTime,fileSize:m.size}}}
  if(tool==='download_file_content'){
-  var md=await gapi('files/'+encodeURIComponent(input.fileId)+'?fields=mimeType&supportsAllDrives=true');
+  var md;try{md=await driveApi('files/'+encodeURIComponent(input.fileId)+'?fields=mimeType&supportsAllDrives=true')}
+  catch(x){if(x&&x.code==='not_found'){var pf=await pickFile('Book');input=Object.assign({},input,{fileId:pf.id});md={mimeType:pf.mimeType}}else throw x}
   var path=/^application\/vnd\.google-apps\./.test(md.mimeType)?'files/'+encodeURIComponent(input.fileId)+'/export?mimeType='+encodeURIComponent(input.exportMimeType||'text/plain'):'files/'+encodeURIComponent(input.fileId)+'?alt=media&supportsAllDrives=true';
-  var r=await gapi(path,{raw:true});return {payload:{content:b64(await r.arrayBuffer())}}}
+  var r=await driveApi(path,{raw:true});return {payload:{content:b64(await r.arrayBuffer())}}}
  throw {code:'not_in_manifest'}}};
 
 /* ---------- downloads ---------- */
