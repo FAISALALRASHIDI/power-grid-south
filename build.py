@@ -41,4 +41,10 @@ os.makedirs(out, exist_ok=True)
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
 shutil.copy(os.path.join(here, 'src', 'shim.js'), os.path.join(out, 'shim.js'))
 open(os.path.join(out, '.nojekyll'), 'w').close()
+# any wrong address under the site (e.g. a link copied with a trailing comma) goes to the main page
+open(os.path.join(out, '404.html'), 'w', encoding='utf-8').write(
+    '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+    '<meta http-equiv="refresh" content="0;url=/power-grid-south/"><title>POWER GRID INTELLIGENCE</title></head>'
+    '<body style="background:#090d12;color:#e6edf5;font-family:Tahoma,sans-serif;text-align:center;padding:40px">'
+    '<a href="/power-grid-south/" style="color:#2d8cff">فتح POWER GRID INTELLIGENCE</a></body></html>')
 print('built', os.path.join(out, 'index.html'), len(h))
