@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Build the website (docs/index.html) from the Claude program file.
+The Claude artifact stays the single source of truth; this script only
+wraps it in a full HTML page, loads Firebase + shim.js, and swaps the few
+Claude-specific texts. Usage: python3 build.py <power-grid-intelligence.html> <out_dir>"""
+import sys, os, shutil, re
+
+src, out = sys.argv[1], sys.argv[2]
+here = os.path.dirname(os.path.abspath(__file__))
+h = open(src, encoding='utf-8').read()
+
+def rep(old, new, count=1):
+    global h
+    n = h.count(old)
+    if n < 1:
+        sys.exit('PATCH NOT FOUND: ' + old[:80])
+    h = h.replace(old, new, count)
+
+rep('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
+# roles note + user management: the site manages accounts itself
+rep('تُفرض الصلاحيات على الخادم بحسب مستوى المشاركة في الصفحة: المدير = «محرر» في قائمة المشاركة، المحرر = «مساهم»، المشاهد = «مشاهد» أو «معلّق». مسار النسخ الاحتياطي مغلق على الخادم أمام غير المديرين.',
+    'تُفرض الصلاحيات على الخادم (قواعد Firebase) بحسب دور كل حساب. النسخ الاحتياطي وإدارة المستخدمين للمدير فقط.')
+rep("<p class=\"cnt\">تُضاف الحسابات وتُغيَّر أدوارها من زر «مشاركة» في أعلى الصفحة (يتولاها المدير أو مالك الصفحة): أضف بريد الموظف واختر «مساهم» ليكون محرراً أو «مشاهد» ليكون مشاهداً، و«محرر» ليكون مديراً. لا يمكن للصفحة نفسها تغيير المشاركة.</p>",
+    '<div id="siteUsers"></div>')
+rep("انتهت صلاحية ربط Google Drive. أعد ربطه من إعدادات Claude ← الموصلات.", "انتهت جلسة Google Drive. اضغط الزر مرة أخرى واختر حسابك.")
+rep("ربط Google Drive غير مفعّل في حسابك. فعّله من إعدادات Claude ← الموصلات.", "تعذّر الاتصال بـ Google Drive.")
+rep("لم تتم الموافقة على قراءة Google Drive لهذه الصفحة. اضغط الزر مرة أخرى ثم وافق.", "لم تكتمل الموافقة على قراءة Google Drive. اضغط الزر مرة أخرى، واختر حساب Google الذي يملك ملف Excel، ثم وافق.")
+
+FB = 'https://www.gstatic.com/firebasejs/10.12.2/'
+head = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+        '<meta name="robots" content="noindex,nofollow">\n'
+        '<style>:root{color-scheme:dark}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>\n'
+        f'<script src="{FB}firebase-app-compat.js"></script>\n'
+        f'<script src="{FB}firebase-auth-compat.js"></script>\n'
+        f'<script src="{FB}firebase-firestore-compat.js"></script>\n'
+        '<script src="shim.js"></script>\n</head>\n<body>\n')
+h = head + h + '\n</body>\n</html>\n'
+
+os.makedirs(out, exist_ok=True)
+open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
+shutil.copy(os.path.join(here, 'src', 'shim.js'), os.path.join(out, 'shim.js'))
+open(os.path.join(out, '.nojekyll'), 'w').close()
+print('built', os.path.join(out, 'index.html'), len(h))

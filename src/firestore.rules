@@ -1,0 +1,45 @@
+rules_version = '2';
+// POWER GRID INTELLIGENCE — website access rules.
+// Same roles as the Claude version: admin (مدير) / editor (محرر) / viewer (مشاهد).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+    function owner() { return signed() && email() == 'pak1078782875@gmail.com' && request.auth.token.email_verified == true; }
+    function hasProf() { return signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return hasProf() && prof().get('disabled', false) != true; }
+    function admin() { return active() && prof().role == 'admin'; }
+    function writer() { return active() && prof().role in ['admin', 'editor']; }
+
+    match /users/{uid} {
+      allow read: if active() || (signed() && request.auth.uid == uid);
+      // first login of the owner, or of an invited Google account
+      allow create: if admin()
+        || (signed() && request.auth.uid == uid && owner() && request.resource.data.role == 'admin')
+        || (signed() && request.auth.uid == uid && request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/invites/$(email()))
+            && request.resource.data.role == get(/databases/$(database)/documents/invites/$(email())).data.role);
+      // a user may only touch his own email/lastLogin; everything else is admin-only
+      allow update: if admin()
+        || (signed() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'lastLogin']));
+      allow delete: if admin();
+    }
+    match /invites/{em} {
+      allow read: if admin() || (signed() && email() == em);
+      allow write: if admin();
+    }
+    match /ref/{id} {
+      allow read: if active();
+      allow write: if admin();
+    }
+    match /backups/{id} {
+      allow read, write: if admin();
+    }
+    match /{coll}/{id} {
+      allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref']);
+      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref']);
+    }
+  }
+}
