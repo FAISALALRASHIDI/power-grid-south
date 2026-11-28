@@ -583,10 +583,10 @@ function render(){renderNav();recompute();
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
-var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحطة',1],['subscription','رقم الاشتراك'],['feederNo','رقم الفيدر'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['contractor','المقاول'],['actions','الملاحظات / الإجراء',0,1]],
- hv:[['taskNo','رقم المهمة',1],['feederNo','الرئيسي (رقم الفيدر)',1],['isoPoints','نقاط العزل'],['stationNo','رقم المحطة (إن وجد)'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['contractor','المقاول'],['actions','مستوى الإصلاح / الإجراء',0,1]]};
+var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحطة',1],['subscription','رقم الاشتراك'],['feederNo','رقم الفيدر'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول'],['actions','الملاحظات / الإجراء',0,1]],
+ hv:[['taskNo','رقم المهمة',1],['feederNo','الرئيسي (رقم الفيدر)',1],['isoPoints','نقاط العزل'],['stationNo','رقم المحطة (إن وجد)'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول'],['actions','مستوى الإصلاح / الإجراء',0,1]]};
 function chParse(text,hv){
- var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),contractor:'',actions:'',lat:'',lng:''},free=[],prob='';
+ var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),district:'',consultant:'',contractor:'',actions:'',lat:'',lng:''},free=[],prob='';
  var L=String(text||'').replace(/\r/g,'').split('\n');
  var lab=[[/^(sub\s*scription|subscr|account)\b|رقم\s*الاشتراك|^الاشتراك|^الاشتراكات/i,'subscription'],[/^(sub\s*station|s\/s|substation|station)\b|رقم\s*المحط[ةه]|^المحط[ةه]/i,'stationNo'],
   [/^(fe+d[ae]r|feeder|main\s*feeder|main)\b|^الفيدر|^الرئيسي[ةه]?|رقم\s*الفيدر|رقم\s*الدائر[ةه]/i,'feederNo'],[/^(task|job)\b|رقم\s*المهم[ةه]|^المهم[ةه]/i,'taskNo'],
@@ -610,8 +610,38 @@ function chParse(text,hv){
  free.forEach(function(ln){var m=ln.match(/^(\d{7,})$/);if(m&&!d.taskNo){d.taskNo=m[1];return}if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
  if(!d.desc)d.desc=prob;else if(prob&&d.desc.indexOf(prob)<0)d.desc=d.desc+' ('+prob+')';
  if(hv&&!d.feederNo&&d.stationNo&&!d.isoPoints){d.feederNo=d.stationNo;d.stationNo=''}
+ if(!d.actions)d.actions='بلاغ جديد';
  if(d.contractor){var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name}
  return d}
+/* district + consultant for a chat report: location of the station (registered or GIS) / feeder / first isolation point,
+   reverse-geocoded to the district name (website: OpenStreetMap; fallback: nearest known district), then the zones table */
+function chCoords(d,hv){
+ var st=d.stationNo&&M.stationById[d.stationNo];if(st&&+st.lat&&+st.lng)return {p:[+st.lat,+st.lng],src:'موقع المحطة '+d.stationNo+' المسجّل'};
+ var cand=[];if(d.stationNo)cand.push(d.stationNo);if(hv&&d.isoPoints)String(d.isoPoints).split(/\s*-\s*/).forEach(function(x){if(x)cand.push(x)});
+ for(var i=0;i<cand.length;i++){var r=refOf(cand[i]);if(r&&r.lat)return {p:[r.lat,r.lng],src:'موقع المحطة '+cand[i]+' في دليل GIS'};if(r&&r.multi)return {p:r.multi[0],src:'موقع المحطة '+cand[i]+' في دليل GIS'}}
+ if(d.feederNo&&M.fdNo&&M.fdNo[d.feederNo]&&M.fdNo[d.feederNo].length===1){var fd=M.fdNo[d.feederNo][0];if(+fd.lat&&+fd.lng)return {p:[+fd.lat,+fd.lng],src:'موقع الفيدر '+d.feederNo+' المسجّل'}}
+ return null}
+function chNearest(p){var best=null,bd=1e9;Object.keys(DGEO).forEach(function(n){var g=DGEO[n],dy=(g[0]-p[0])*111,dx=(g[1]-p[1])*101,dd=Math.sqrt(dx*dx+dy*dy);if(dd<bd){bd=dd;best=n}});return bd<=2.5?best:''}
+var CHGEO={};
+async function chGeo(p){var k=p[0].toFixed(4)+','+p[1].toFixed(4);if(CHGEO[k]!=null)return CHGEO[k];var name='';
+ try{var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=ar&lat='+p[0]+'&lon='+p[1]);
+  if(r.ok){var j=await r.json(),a=(j&&j.address)||{};name=a.suburb||a.neighbourhood||a.quarter||a.city_district||''}}catch(e){}
+ name=String(name).replace(/^حي\s+/,'').trim();CHGEO[k]=name;return name}
+function chConsult(m){var d=m.d,f={district:d.district,stationNo:d.stationNo,feederNo:d.feederNo},res=resolveFault(f);
+ if(res.consultant){if(!d.consultant||m.cauto){d.consultant=res.consultant;m.cauto=1}}
+ else if(m.cauto){d.consultant='';m.cauto=0}
+ return res}
+async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.d,hv=m.t==='hv',key=[d.stationNo,d.feederNo,d.isoPoints].join('|');
+ if(m.areaKey===key&&m.area)return;m.areaKey=key;
+ var c=chCoords(d,hv);
+ if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
+ m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
+ var name=await chGeo(c.p),how='OpenStreetMap';if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
+ if(CH.msgs[i]!==m||m.done)return;
+ if(name&&(!d.district||m.dauto)){d.district=name;m.dauto=1}
+ var res=chConsult(m);
+ m.area=name?{text:'الحي «'+name+'» من '+c.src+' ('+how+')'+(res.consultant?' ← الاستشاري '+res.consultant+(res.zone?' (نطاق '+res.zone.name+')':''):' — الحي غير موجود في جدول الاستشاريين، اختر الاستشاري يدوياً'),bad:!res.consultant}:{text:'ما قدرت أحدد الحي من '+c.src+'، اكتبه يدوياً.',bad:1};
+ if(view==='chat')renderChat()}
 function chCheck(m){var d=m.d,hv=m.t==='hv',n=[];
  if(!d.taskNo)n.push(['bad','رقم المهمة مطلوب، هو اللي يربط العطل بملف Excel.']);
  if(!hv&&!d.stationNo)n.push(['bad','رقم المحطة مطلوب للمنخفض.']);
@@ -625,9 +655,11 @@ function chCard(m,i){var hv=m.t==='hv',ck=chCheck(m),dis=m.done?' disabled':'';
  var cons=S.contractors.map(function(c){return c.name}).sort();
  return '<div class="ch-card">'+CHF[m.t].map(function(f){var v=m.d[f[0]]||'',req=f[2]&&!v?' req':'';
   if(f[0]==='contractor')return '<label class="'+req+'"><span>'+f[1]+'</span><select data-chf="'+i+'|contractor"'+dis+'><option value="">— بدون —</option>'+cons.concat(v&&cons.indexOf(v)<0?[v]:[]).map(function(c){return '<option'+(c===v?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>';
+  if(f[0]==='consultant'){var cl=uniq(S.zones.map(function(z){return z.consultant}).filter(Boolean)).sort();return '<label><span>'+f[1]+(m.cauto?' <em style="font-style:normal;color:var(--green)">· تلقائي</em>':'')+'</span><select data-chf="'+i+'|consultant"'+dis+'><option value="">— غير محدد —</option>'+cl.concat(v&&cl.indexOf(v)<0?[v]:[]).map(function(c){return '<option'+(c===v?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>'}
   if(f[0]==='date')return '<label><span>'+f[1]+'</span><input type="date" data-chf="'+i+'|date" value="'+esc(v)+'"'+dis+'></label>';
   if(f[3])return '<label class="full'+req+'"><span>'+f[1]+'</span><textarea data-chf="'+i+'|'+f[0]+'"'+dis+'>'+esc(v)+'</textarea></label>';
   return '<label class="'+req+'"><span>'+f[1]+'</span><input data-chf="'+i+'|'+f[0]+'" value="'+esc(v)+'"'+(/No|isoPoints|subscription/.test(f[0])?' dir="ltr"':'')+dis+'></label>'}).join('')+'</div>'+
+  (m.area?'<div class="ch-note ch-area'+(m.area.bad?' w':'')+'">📍 '+esc(m.area.text)+'</div>':'')+
   (m.done?'<div class="ch-note ok">✓ '+esc(m.done)+'</div>'+(m.id?'<div class="ft" style="margin:6px 0 0"><button class="btn sm" data-open="'+m.t+'|'+esc(m.id)+'">فتح السجل</button></div>':''):
   ck.notes.map(function(x){return '<div class="ch-note '+x[0]+'">'+esc(x[1])+'</div>'}).join('')+
   '<div class="ft" style="margin:8px 0 0"><button class="btn pri" data-act="chsave:'+i+'"'+(ck.ok?'':' disabled')+'>'+ic('plus')+(ck.ex?'تحديث العطل':'تسجيل العطل')+'</button><button class="btn" data-act="chdrop:'+i+'">إلغاء</button></div>'+(m.err?'<div class="ch-note bad">'+esc(m.err)+'</div>':''))}
@@ -646,19 +678,23 @@ function renderChat(){var hv=CH.typ==='hv';
  t.addEventListener('input',function(){CH.draft=t.value;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,window.innerHeight*.4)+'px'});
  t.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chSend()}});
  $('#ch_msgs').addEventListener('input',function(e){var k=e.target.dataset.chf;if(!k)return;var p=k.split('|'),m=CH.msgs[+p[0]];if(!m||m.done)return;m.d[p[1]]=e.target.value.trim();chRefresh(+p[0])});
- $('#ch_msgs').addEventListener('change',function(e){var k=e.target.dataset.chf;if(!k)return;var p=k.split('|'),m=CH.msgs[+p[0]];if(!m||m.done)return;m.d[p[1]]=e.target.value.trim();chRefresh(+p[0])});
+ $('#ch_msgs').addEventListener('change',function(e){var k=e.target.dataset.chf;if(!k)return;var p=k.split('|'),i=+p[0],m=CH.msgs[i];if(!m||m.done)return;m.d[p[1]]=e.target.value.trim();
+  if(p[1]==='consultant')m.cauto=0;
+  if(p[1]==='district'){m.dauto=0;var r=chConsult(m);m.area={text:m.d.district?('الحي «'+m.d.district+'»'+(r.consultant?' ← الاستشاري '+r.consultant:' غير موجود في جدول الاستشاريين')):'بدون حي',bad:!r.consultant};renderChat();return}
+  if(p[1]==='stationNo'||p[1]==='feederNo'||p[1]==='isoPoints'){chArea(i);return}
+  chRefresh(i)});
  var ms=$('#ch_msgs');ms.scrollTop=ms.scrollHeight;
  if(CH.focus){CH.focus=false;t.focus()}}
 function chRefresh(i){var m=CH.msgs[i],b=$('#ch_msgs').children[i];if(!b||!m)return;
  // update notes + button without re-rendering inputs (keeps the caret)
- var ck=chCheck(m);[].forEach.call(b.querySelectorAll('.ch-note'),function(n){n.remove()});
+ var ck=chCheck(m);[].forEach.call(b.querySelectorAll('.ch-note:not(.ch-area)'),function(n){n.remove()});
  var ft=b.querySelector('.ft');if(ft){ft.insertAdjacentHTML('beforebegin',ck.notes.map(function(x){return '<div class="ch-note '+x[0]+'">'+esc(x[1])+'</div>'}).join(''));var sb=ft.querySelector('[data-act^="chsave:"]');if(sb){sb.disabled=!ck.ok;sb.lastChild.textContent=ck.ex?'تحديث العطل':'تسجيل العطل'}}
  [].forEach.call(b.querySelectorAll('[data-chf]'),function(el){var f=el.dataset.chf.split('|')[1],req=CHF[m.t].filter(function(x){return x[0]===f})[0];if(req&&req[2])el.parentNode.classList.toggle('req',!m.d[f])})}
 function chSend(){if(!canWrite)return;var t=$('#ch_in'),v=(t?t.value:CH.draft).trim();if(!v)return;
  CH.msgs.push({who:'me',text:v});var d=chParse(v,CH.typ==='hv');
  if(!d.taskNo&&!d.stationNo&&!d.feederNo&&!d.desc)CH.msgs.push({who:'bot',text:'ما قدرت أقرأ بيانات عطل من هالرسالة. الصق البلاغ كامل (فيه رقم المحطة أو الرئيسي ورقم المهمة).'});
  else CH.msgs.push({who:'bot',card:1,t:CH.typ,d:d});
- CH.draft='';CH.focus=true;renderChat()}
+ CH.draft='';CH.focus=true;renderChat();var li=CH.msgs.length-1;if(CH.msgs[li].card)chArea(li)}
 /* write the registered fault into the linked Excel file (website only: window.pgiExcelWrite is provided by the site) */
 async function chExcel(ek,f){var sv=drvSaved();if(!sv)throw new Error('ملف Excel غير مربوط');
  var m=await claude.use('mcp');if(!m)throw new Error('الاتصال غير متاح');
@@ -683,12 +719,15 @@ async function chSave(i){var m=CH.msgs[i];if(!m||m.done||m.busy||!canWrite)retur
  if(!hv)data.subscription=d.subscription||'';else data.isoPoints=d.isoPoints||'';
  if(d.customers)data.customers=d.customers;
  try{
+  if(ex&&d.district&&!ex.district)data.district=d.district;if(ex&&d.consultant&&!ex.consultant){data.consultant=d.consultant;data.consultantStatus='manual';data.consultantReason='اختير في شات التسجيل'}
   if(ex){var p={updatedAt:now(),updatedBy:uid||''};Object.keys(data).forEach(function(k){if(data[k]&&String(ex[k]||'')!==String(data[k]))p[k]=data[k]});if(!isOpen(ex))p.status='تحت المعالجة';
    await db.doc(e.coll+'/'+ex._id).update(p);m.id=ex._id;m.done='تم تحديث العطل '+d.taskNo+' ('+(Object.keys(p).length-2)+' حقل)'}
   else{
    if(!hv&&data.stationNo){var reg=S.stations.filter(function(x){return String(x.no)===data.stationNo})[0];if(reg){data.region=reg.region||'';data.district=reg.district||'';data.location=reg.address||reg.name||''}}
    if(d.lat&&d.lng){data.mapLat=+d.lat;data.mapLng=+d.lng}else if(d.mapUrl)data.mapUrl=d.mapUrl;
+   if(d.district)data.district=d.district;
    applyRes(data,resolveFault(data));
+   if(!data.consultant&&d.consultant){data.consultant=d.consultant;data.consultantStatus='manual';data.consultantReason='اختير في شات التسجيل'}
    data.status='جديد';data.source='chat';data.chatRaw=(CH.msgs[i-1]&&CH.msgs[i-1].text||'').slice(0,2000);
    data.createdAt=now();data.createdBy=uid||'';data.updatedAt=now();data.updatedBy=uid||'';
    var id=db.collection(e.coll).doc().id;await db.doc(e.coll+'/'+id).set(data);m.id=id;m.done='تم تسجيل العطل '+d.taskNo+' في '+e.t}
