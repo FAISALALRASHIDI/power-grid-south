@@ -568,6 +568,10 @@ function chCoords(d,hv){
  for(var i=0;i<cand.length;i++){var r=refOf(cand[i]);if(r&&r.lat)return {p:[r.lat,r.lng],src:'موقع المحطة '+cand[i]+' في دليل GIS'};if(r&&r.multi)return {p:r.multi[0],src:'موقع المحطة '+cand[i]+' في دليل GIS'}}
  if(d.feederNo&&M.fdNo&&M.fdNo[d.feederNo]&&M.fdNo[d.feederNo].length===1){var fd=M.fdNo[d.feederNo][0];if(+fd.lat&&+fd.lng)return {p:[+fd.lat,+fd.lng],src:'موقع الفيدر '+d.feederNo+' المسجّل'}}
  return null}
+var CHD=null;
+function chDistLoad(){if(CHD)return CHD;CHD=fetch('riyadh-districts.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return (j&&j.d)||[]}).catch(function(){CHD=null;return []});return CHD}
+function chInPoly(p,r){var y=p[0],x=p[1],c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var yi=r[i][0],xi=r[i][1],yj=r[j][0],xj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+async function chOfficial(p){var L=await chDistLoad();for(var i=0;i<L.length;i++){if(L[i].r.some(function(r){return chInPoly(p,r)}))return L[i].n}return ''}
 function chNearest(p){var best=null,bd=1e9;Object.keys(DGEO).forEach(function(n){var g=DGEO[n],dy=(g[0]-p[0])*111,dx=(g[1]-p[1])*101,dd=Math.sqrt(dx*dx+dy*dy);if(dd<bd){bd=dd;best=n}});return bd<=2.5?best:''}
 var CHGEO={};
 async function chGeo(p){var k=p[0].toFixed(4)+','+p[1].toFixed(4);if(CHGEO[k]!=null)return CHGEO[k];var name='';
@@ -583,7 +587,7 @@ async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.
  var c=chCoords(d,hv);
  if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
  m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
- var name=await chGeo(c.p),how='OpenStreetMap';if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
+ var name=await chOfficial(c.p),how='حدود الأحياء الرسمية';if(!name){name=await chGeo(c.p);how='OpenStreetMap'}if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
  if(CH.msgs[i]!==m||m.done)return;
  if(name&&(!d.district||m.dauto)){d.district=name;m.dauto=1}
  var res=chConsult(m);

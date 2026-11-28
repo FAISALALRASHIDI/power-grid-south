@@ -621,6 +621,10 @@ function chCoords(d,hv){
  for(var i=0;i<cand.length;i++){var r=refOf(cand[i]);if(r&&r.lat)return {p:[r.lat,r.lng],src:'موقع المحطة '+cand[i]+' في دليل GIS'};if(r&&r.multi)return {p:r.multi[0],src:'موقع المحطة '+cand[i]+' في دليل GIS'}}
  if(d.feederNo&&M.fdNo&&M.fdNo[d.feederNo]&&M.fdNo[d.feederNo].length===1){var fd=M.fdNo[d.feederNo][0];if(+fd.lat&&+fd.lng)return {p:[+fd.lat,+fd.lng],src:'موقع الفيدر '+d.feederNo+' المسجّل'}}
  return null}
+var CHD=null;
+function chDistLoad(){if(CHD)return CHD;CHD=fetch('riyadh-districts.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return (j&&j.d)||[]}).catch(function(){CHD=null;return []});return CHD}
+function chInPoly(p,r){var y=p[0],x=p[1],c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var yi=r[i][0],xi=r[i][1],yj=r[j][0],xj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+async function chOfficial(p){var L=await chDistLoad();for(var i=0;i<L.length;i++){if(L[i].r.some(function(r){return chInPoly(p,r)}))return L[i].n}return ''}
 function chNearest(p){var best=null,bd=1e9;Object.keys(DGEO).forEach(function(n){var g=DGEO[n],dy=(g[0]-p[0])*111,dx=(g[1]-p[1])*101,dd=Math.sqrt(dx*dx+dy*dy);if(dd<bd){bd=dd;best=n}});return bd<=2.5?best:''}
 var CHGEO={};
 async function chGeo(p){var k=p[0].toFixed(4)+','+p[1].toFixed(4);if(CHGEO[k]!=null)return CHGEO[k];var name='';
@@ -636,7 +640,7 @@ async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.
  var c=chCoords(d,hv);
  if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
  m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
- var name=await chGeo(c.p),how='OpenStreetMap';if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
+ var name=await chOfficial(c.p),how='حدود الأحياء الرسمية';if(!name){name=await chGeo(c.p);how='OpenStreetMap'}if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
  if(CH.msgs[i]!==m||m.done)return;
  if(name&&(!d.district||m.dauto)){d.district=name;m.dauto=1}
  var res=chConsult(m);
@@ -2136,6 +2140,13 @@ function wmStyle(m){var sp=function(id,k,v){if(m.getLayer(id))try{m.setPaintProp
  m.addLayer({id:'wm_ln_c',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':'#fff','line-width':6,'line-opacity':.9}});
  m.addLayer({id:'wm_ln',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':['get','c'],'line-width':3.2,'line-dasharray':[2,1.4]}});
  m.addLayer({id:'wm_ln_t',type:'symbol',source:'wm_lnm',layout:{'text-field':['get','t'],'text-size':14,'text-font':['Noto Sans Bold'],'text-allow-overlap':true,'text-rotation-alignment':'viewport'},paint:{'text-color':['get','c'],'text-halo-color':'#fff','text-halo-width':3}})}
+ // official district names + boundaries (same as Google Maps / national address) instead of OSM neighbourhood labels
+ fetch('riyadh-districts.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(WM.map!==m)return;var P=[],T=[];
+  (j.d||[]).forEach(function(d){d.r.forEach(function(r){P.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(function(q){return [q[1],q[0]]}).concat([[r[0][1],r[0][0]]])}})});T.push({type:'Feature',properties:{n:d.n},geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]}})});
+  m.addSource('wm_db',{type:'geojson',data:{type:'FeatureCollection',features:P}});m.addSource('wm_dn',{type:'geojson',data:{type:'FeatureCollection',features:T}});
+  m.addLayer({id:'wm_db',type:'line',source:'wm_db',minzoom:11,paint:{'line-color':'#8c96b4','line-width':1,'line-opacity':.5,'line-dasharray':[3,2]}},'wm_ln_c');
+  m.addLayer({id:'wm_dn',type:'symbol',source:'wm_dn',minzoom:10.5,layout:{'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],11,12,13,15,16,18],'text-padding':4},paint:{'text-color':'#2f3542','text-halo-color':'rgba(255,255,255,.95)','text-halo-width':1.8}},'wm_ln_c');
+  sl('label_other','visibility','none')}).catch(function(){});
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
  if(WM.panel===undefined)WM.panel=window.innerWidth>=900;if(WM.typ===undefined)WM.typ='';if(!WM.base)WM.base='str';if(WM.ln===undefined)WM.ln=false;
  $('#main').innerHTML='<div class="wm-wrap" id="wm_wrap"><div id="wm_map" aria-label="خريطة الأعمال"></div>'+

@@ -55,6 +55,7 @@ relay = os.environ.get('PGI_RELAY') or open(os.path.join(here, 'src', 'relay.txt
 open(os.path.join(out, 'shim.js'), 'w', encoding='utf-8').write(
     open(os.path.join(here, 'src', 'shim.js'), encoding='utf-8').read().replace('__RELAY__', relay))
 open(os.path.join(out, '.nojekyll'), 'w').close()
+shutil.copy(os.path.join(here, 'src', 'riyadh-districts.json'), os.path.join(out, 'riyadh-districts.json'))  # official district boundaries (chat + map)
 # any wrong address under the site (e.g. a link copied with a trailing comma) goes to the main page
 open(os.path.join(out, '404.html'), 'w', encoding='utf-8').write(
     '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
