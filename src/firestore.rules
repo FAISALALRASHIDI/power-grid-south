@@ -37,6 +37,19 @@ service cloud.firestore {
     match /backups/{id} {
       allow read, write: if admin();
     }
+    // any active user (viewer too) may run the Excel update: only Excel-sourced faults and the log
+    function excelDoc(d) { return d.get('source', '') == 'excel'; }
+    match /faults_lv/{id} {
+      allow create: if active() && excelDoc(request.resource.data);
+      allow update: if active() && excelDoc(resource.data) && excelDoc(request.resource.data);
+    }
+    match /faults_hv/{id} {
+      allow create: if active() && excelDoc(request.resource.data);
+      allow update: if active() && excelDoc(resource.data) && excelDoc(request.resource.data);
+    }
+    match /log/{id} {
+      allow create: if active();
+    }
     match /{coll}/{id} {
       allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref']);
       allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref']);

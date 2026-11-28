@@ -554,7 +554,7 @@ function renderHome(){
  var total=S.stations.length+S.feeders.length+S.contractors.length+ALL.length;
  var hasDemo=KEYS.some(function(k){return S[k].some(function(r){return r.demo})});
  var h='<div class="ph"><div><h1>لوحة التحكم</h1><p>'+today()+' · ملخص حالة الشبكة والأعطال المسجلة</p></div>'+
-  (canWrite?'<div class="ft"><button class="btn pri" data-act="new:lv">'+ic('plus')+'عطل منخفض</button><button class="btn" data-act="new:hv">'+ic('plus')+'عطل ضغط متوسط</button><button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>':'')+'</div>';
+  ('<div class="ft">'+(canWrite?'<button class="btn pri" data-act="new:lv">'+ic('plus')+'عطل منخفض</button><button class="btn" data-act="new:hv">'+ic('plus')+'عطل ضغط متوسط</button>':'')+'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>')+'</div>';
  if(connState==='none')h+='<div class="banner"><span>قاعدة البيانات غير متاحة في هذا العرض. افتح الصفحة من حسابك المسجّل لحفظ البيانات واسترجاعها.</span></div>';
  if(hasDemo)h+='<div class="banner"><span>تعرض الصفحة بيانات تجريبية موسومة بـ «تجريبي». لن تختلط بأي بيانات حقيقية تضيفها.</span>'+(isAdmin?'<button class="btn dng sm" data-act="demo-del">'+ic('trash',15)+'حذف البيانات التجريبية</button>':'')+'</div>';
  if(!total){
@@ -634,7 +634,7 @@ function opt(list,sel,ph){return '<option value="">'+ph+'</option>'+list.map(fun
 function viewList(ek){
  var e=E[ek],s=LS[ek];
  listSig=regions().join('|')+'#'+uniq(S.contractors.map(function(c){return c.name})).join('|');
- var h='<div class="ph"><div><h1>'+e.t+'</h1><p id="sub"></p></div>'+'<div class="ft">'+(e.fault?'<button class="btn" data-act="report:'+ek+'">'+ic('rep')+'تقرير</button>':'')+(e.fault&&canWrite?'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button>':'')+(canWrite?'<button class="btn pri" data-act="new:'+ek+'">'+ic('plus')+'إضافة '+e.one+'</button>':'')+'</div></div>';
+ var h='<div class="ph"><div><h1>'+e.t+'</h1><p id="sub"></p></div>'+'<div class="ft">'+(e.fault?'<button class="btn" data-act="report:'+ek+'">'+ic('rep')+'تقرير</button>':'')+(e.fault?'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button>':'')+(canWrite?'<button class="btn pri" data-act="new:'+ek+'">'+ic('plus')+'إضافة '+e.one+'</button>':'')+'</div></div>';
  if(ek==='zones')h+=zonesBar();
  if(ek==='stations')h+=refPanel();
  h+='<div class="tb"><input type="search" id="q" placeholder="بحث في '+e.t+'…" value="'+esc(s.q)+'" aria-label="بحث"><select id="fr">'+(ek==='zones'?opt(consList(false),s.region,'كل الاستشاريين'):(e.fault?opt(zoneNames().concat(['غير محدد']),s.region,'كل الأحياء'):opt(regions(),s.region,'كل المناطق')))+'</select>';
@@ -1821,7 +1821,7 @@ function renderReports(){
   return '<div class="pn"><header><h2>'+ic(ic_,18)+' '+t+'</h2></header><div class="kp2"><div class="k blue"><small>الأعطال القائمة</small><b>'+op.length+'</b></div><div class="k"><small>المنتهية</small><b>'+(all.length-op.length)+'</b></div></div>'+
   '<div class="cnt">'+(Object.keys(cs).length?consOrder(Object.keys(cs)).map(function(c){return esc(c)+': '+cs[c]}).join(' · '):'لا توجد أعطال قائمة')+'</div>'+
   '<div class="ft"><button class="btn pri" data-act="report:'+ek+'">'+ic('rep',15)+'إنشاء التقرير</button><button class="btn" data-nav="'+ek+'">عرض الأعطال</button></div></div>'};
- $('#main').innerHTML='<div class="ph"><div><h1>تقاريري</h1><p>تقرير جاهز للإرسال من الأعطال القائمة في البرنامج</p></div>'+(canWrite?'<div class="ft"><button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>':'')+'</div>'+
+ $('#main').innerHTML='<div class="ph"><div><h1>تقاريري</h1><p>تقرير جاهز للإرسال من الأعطال القائمة في البرنامج</p></div>'+(true?'<div class="ft"><button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>':'')+'</div>'+
   '<div class="rgrid">'+card('lv','تقرير أعطال المنخفض','bolt')+card('hv','تقرير أعطال المتوسط','tower')+coCard()+mapCard()+'</div>';
 }
 /* ---------- contractor report ---------- */
@@ -1879,7 +1879,7 @@ function wmPin(c,t,sel){return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0
 function wmRow(a,b){return '<div class="wm-r2"><span>'+a+'</span><span>'+b+'</span></div>'}
 function wmSrc(o){return o.src==='job'?'محفوظ للشغل':o.src==='st'?'موقع المحطة المحفوظ':'دليل GIS ('+esc(o.from)+')'}
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
- $('#main').innerHTML='<div class="ph"><div><h1>خريطة الأعمال</h1><p>مواقع الأشغال القائمة حسب المقاول — تتحدث وحدها مع كل «تحديث» ومع كل موقع يُحفظ</p></div>'+(canWrite?'<div class="ft"><button class="btn" data-act="qsync">'+ic('ext')+'تحديث</button></div>':'')+'</div>'+
+ $('#main').innerHTML='<div class="ph"><div><h1>خريطة الأعمال</h1><p>مواقع الأشغال القائمة حسب المقاول — تتحدث وحدها مع كل «تحديث» ومع كل موقع يُحفظ</p></div>'+(true?'<div class="ft"><button class="btn" data-act="qsync">'+ic('ext')+'تحديث</button></div>':'')+'</div>'+
   '<div class="wm-wrap" id="wm_wrap"><div id="wm_map" aria-label="خريطة الأعمال"></div><div class="wm-box" id="wm_box"></div>'+
   '<button class="wm-full" data-act="wmfull" id="wm_fb">تكبير</button><div class="wm-pick" id="wm_pick" hidden></div><div class="wm-attr">الشوارع: © OpenStreetMap contributors</div></div>'+
   '<div class="cnt" id="wm_note" style="margin-top:8px"></div><div class="pn" id="wm_miss" style="margin-top:12px"></div>';

@@ -140,7 +140,7 @@ async function relay(op){
  var r=await fetch(RELAY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:op,idToken:tok})});
  if(!r.ok)throw {code:'tool_error',message:'الوسيط '+r.status};
  var j=await r.json();
- if(j.error==='not_allowed')throw {code:'tool_error',message:'التحديث من Excel للمحرر والمدير فقط.'};
+ if(j.error==='not_allowed')throw {code:'tool_error',message:'حسابك غير مفعّل أو معطّل — تواصل مع المدير.'};
  if(j.error)throw {code:'tool_error',message:'الوسيط: '+j.error+(j.message?' — '+j.message:'')};
  return j}
 var MCP={callTool:async function(server,tool,input){

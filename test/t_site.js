@@ -26,7 +26,7 @@ async function page(b,init){
   if(u.startsWith('https://script.google.com/macros/s/TEST/exec')){
    const b=JSON.parse(r.request().postData()||'{}');RELAYLOG.push(b.op+':'+b.idToken);
    const uid=String(b.idToken||'').replace('idt_','');const prof=(STORE_REF.store.users||{})[uid];
-   if(!prof||prof.disabled||!['admin','editor'].includes(prof.role))return r.fulfill({contentType:'application/json',body:JSON.stringify({error:'not_allowed'})});
+   if(!prof||prof.disabled||!['admin','editor','viewer'].includes(prof.role))return r.fulfill({contentType:'application/json',body:JSON.stringify({error:'not_allowed'})});
    const meta={id:'1WhG',name:'Book.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',modifiedTime:'2026-11-27T10:00:00Z'};
    if(b.op==='get')meta.content=book.toString('base64');return r.fulfill({contentType:'application/json',body:JSON.stringify(meta)})}
   if(u.startsWith('https://apis.google.com/js/api.js'))return r.fulfill({contentType:'text/javascript',body:PICKER});
@@ -115,6 +115,15 @@ async function page(b,init){
  ok(!(await pg.$('#main [data-act^="new:"]')),'viewer sees no add button');
  ok(!(await pg.evaluate(()=>[...document.querySelectorAll('#nav [data-nav]')].some(x=>/النسخ|سلة/.test(x.textContent)))),'viewer nav hides backup/trash');
  const denied=await pg.evaluate(async()=>{try{await firebase.firestore().collection('faults_lv').doc('hack').set({a:1});return false}catch(e){return e.code}});
+ // viewer can still press «تحديث» from Excel, with no Google window
+ STORE_REF.store=await pg.evaluate(()=>window.__MOCK.store);RELAYLOG.length=0;
+ await pg.evaluate(()=>{var a=[...document.querySelectorAll('#nav [data-nav]')][0];a&&a.click()});await new Promise(r=>setTimeout(r,500));
+ const vq=await pg.$('[data-act="qsync"]');ok(!!vq,'viewer sees the تحديث button');
+ await pg.evaluate(()=>{window.__TT=[];new MutationObserver(()=>{const t=document.body.innerText.match(/(تم التحديث[^\n]*|البرنامج مطابق[^\n]*|سيُنهي[^\n]*)/);if(t&&!window.__TT.includes(t[0]))window.__TT.push(t[0])}).observe(document.body,{childList:true,subtree:true,characterData:true})});
+ await pg.evaluate(()=>{const st=window.__MOCK.store.faults_lv;const id=Object.keys(st).find(k=>st[k].source==='excel'&&st[k].status!=='تمت المعالجة');st[id].desc='قديم للتجربة';window.__CHG=id});
+ if(vq){await vq.click();await new Promise(r=>setTimeout(r,4000))}
+ ok(RELAYLOG.some(x=>x.startsWith('get:idt_u_view')),'viewer update read Excel through the relay');
+ const vt=(await pg.evaluate(()=>window.__TT)).join(' / ');ok(/تم التحديث|مطابق للملف|سيُنهي/.test(vt)&&!/فشل [1-9]/.test(vt),'viewer update finished without write errors: '+(vt.match(/(تم التحديث[^\n]*|مطابق[^\n]*|سيُنهي[^\n]*)/)||['?'])[0]);
  ok(denied==='permission-denied','server-side (mock rules) rejects viewer write');
  ok(errs.length===0,'no page errors (viewer) '+errs.join(' | ').slice(0,300));
  await pg.screenshot({path:__dirname+'/viewer.png'});

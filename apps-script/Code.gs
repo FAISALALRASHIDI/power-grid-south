@@ -24,7 +24,7 @@ function doPost(e) {
     if (r.getResponseCode() !== 200) return out({ error: 'not_allowed' });
     var f = JSON.parse(r.getContentText()).fields || {};
     var role = f.role && f.role.stringValue, disabled = f.disabled && f.disabled.booleanValue;
-    if (disabled || !(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
+    if (disabled || !(role === 'admin' || role === 'editor' || role === 'viewer')) return out({ error: 'not_allowed' });
     // 3) the owner's Excel file
     var file = DriveApp.getFileById(BOOK_ID);
     var meta = { id: BOOK_ID, name: file.getName(), mimeType: file.getMimeType(), modifiedTime: file.getLastUpdated().toISOString() };

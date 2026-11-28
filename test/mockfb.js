@@ -13,7 +13,8 @@ function canRead(c,u){if(!u)return false;if(c==='users')return true;if(c==='invi
 function canWrite(c,id,u,data){if(!u)return false;var r=role(u);
  if(c==='users'){if(r==='admin')return true;if(id===u.uid&&!(store.users||{})[id]){if(u.email==='pak1078782875@gmail.com'&&u.emailVerified)return true;var iv=(store.invites||{})[u.email];return !!(iv&&data&&data.role===iv.role)}
   if(id===u.uid&&data&&Object.keys(data).every(function(k){return k==='email'||k==='lastLogin'}))return true;return false}
- if(c==='invites'||c==='backups'||c==='ref')return r==='admin';return r==='admin'||r==='editor'}
+ if(c==='invites'||c==='backups'||c==='ref')return r==='admin';if(r==='admin'||r==='editor')return true;
+ if(r==='viewer'){var ex=(store[c]||{})[id];if(c==='log')return !ex;if(c==='faults_lv'||c==='faults_hv'){if(!data)return false;var after=Object.assign({},ex||{},data);return (!ex||ex.source==='excel')&&after.source==='excel'}}return false}
 function deny(){var e=new Error('Missing or insufficient permissions.');e.code='permission-denied';return e}
 function mkApp(name){
  var A={name:name,cur:null,listeners:[]};

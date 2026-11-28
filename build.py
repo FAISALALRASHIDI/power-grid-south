@@ -26,6 +26,13 @@ rep("انتهت صلاحية ربط Google Drive. أعد ربطه من إعدا�
 rep("ربط Google Drive غير مفعّل في حسابك. فعّله من إعدادات Claude ← الموصلات.", "تعذّر الاتصال بـ Google Drive.")
 rep("لم تتم الموافقة على قراءة Google Drive لهذه الصفحة. اضغط الزر مرة أخرى ثم وافق.", "لم تكتمل الموافقة على قراءة Google Drive. اضغط الزر مرة أخرى، واختر حساب Google الذي يملك ملف Excel، ثم وافق.")
 
+# everyone (viewer too) may run «تحديث» from Excel; only adding/editing stays for editors
+rep("""(canWrite?'<div class="ft"><button class="btn pri" data-act="new:lv">'+ic('plus')+'عطل منخفض</button><button class="btn" data-act="new:hv">'+ic('plus')+'عطل ضغط متوسط</button><button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>':'')+'</div>';""",
+    """('<div class="ft">'+(canWrite?'<button class="btn pri" data-act="new:lv">'+ic('plus')+'عطل منخفض</button><button class="btn" data-act="new:hv">'+ic('plus')+'عطل ضغط متوسط</button>':'')+'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button></div>')+'</div>';""")
+rep("""(e.fault&&canWrite?'<button class="btn" data-act="qsync\"""", """(e.fault?'<button class="btn" data-act="qsync\"""")
+rep("""(canWrite?'<div class="ft"><button class="btn" data-act="qsync" title=""", """(true?'<div class="ft"><button class="btn" data-act="qsync" title=""")
+rep("""(canWrite?'<div class="ft"><button class="btn" data-act="qsync">""", """(true?'<div class="ft"><button class="btn" data-act="qsync">""")
+
 FB = 'https://www.gstatic.com/firebasejs/10.12.2/'
 head = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
