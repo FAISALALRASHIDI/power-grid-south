@@ -37,15 +37,16 @@ service cloud.firestore {
     match /backups/{id} {
       allow read, write: if admin();
     }
-    // any active user (viewer too) may run the Excel update: only Excel-sourced faults and the log
+    // any active user (viewer too) may run the Excel update: only Excel faults (a chat fault found in Excel becomes an Excel fault) and the log. The report chat itself is editors/admins (generic rule).
     function excelDoc(d) { return d.get('source', '') == 'excel'; }
+    function excelOrChat(d) { return d.get('source', '') in ['excel', 'chat']; }
     match /faults_lv/{id} {
       allow create: if active() && excelDoc(request.resource.data);
-      allow update: if active() && excelDoc(resource.data) && excelDoc(request.resource.data);
+      allow update: if active() && excelOrChat(resource.data) && excelDoc(request.resource.data);
     }
     match /faults_hv/{id} {
       allow create: if active() && excelDoc(request.resource.data);
-      allow update: if active() && excelDoc(resource.data) && excelDoc(request.resource.data);
+      allow update: if active() && excelOrChat(resource.data) && excelDoc(request.resource.data);
     }
     match /log/{id} {
       allow create: if active();

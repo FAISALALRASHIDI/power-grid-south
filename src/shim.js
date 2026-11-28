@@ -135,14 +135,16 @@ var pcss=document.createElement('style');pcss.textContent='.picker-dialog-bg{z-i
 function b64(buf){var a=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<a.length;i+=CH)s+=String.fromCharCode.apply(null,a.subarray(i,i+CH));return btoa(s)}
 /* Excel relay (Apps Script in the owner's account): editors read the owner's Book.xlsx with no Google window */
 var RELAY='__RELAY__';
-async function relay(op){
+async function relay(op,extra){
  var tok=await me.getIdToken();
- var r=await fetch(RELAY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:op,idToken:tok})});
+ var r=await fetch(RELAY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({op:op,idToken:tok},extra||{}))});
  if(!r.ok)throw {code:'tool_error',message:'الوسيط '+r.status};
  var j=await r.json();
  if(j.error==='not_allowed')throw {code:'tool_error',message:'حسابك غير مفعّل أو معطّل — تواصل مع المدير.'};
  if(j.error)throw {code:'tool_error',message:'الوسيط: '+j.error+(j.message?' — '+j.message:'')};
  return j}
+// report chat → Excel: the program computes the cells, the relay writes them into the owner's Book file
+window.pgiExcelWrite=async function(w){if(RELAY.indexOf('https://')!==0)throw new Error('الكتابة في Excel غير مفعّلة');try{return await relay('write',{write:w})}catch(e){throw new Error((e&&e.message)||'تعذّرت الكتابة')}};
 var MCP={callTool:async function(server,tool,input){
  input=input||{};
  if(RELAY.indexOf('https://')===0){
