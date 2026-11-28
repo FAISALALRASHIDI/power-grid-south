@@ -2139,14 +2139,14 @@ function wmStyle(m){var sp=function(id,k,v){if(m.getLayer(id))try{m.setPaintProp
  var E={type:'FeatureCollection',features:[]};m.addSource('wm_ln',{type:'geojson',data:E});m.addSource('wm_lnm',{type:'geojson',data:E});
  m.addLayer({id:'wm_ln_c',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':'#fff','line-width':6,'line-opacity':.9}});
  m.addLayer({id:'wm_ln',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':['get','c'],'line-width':3.2,'line-dasharray':[2,1.4]}});
- m.addLayer({id:'wm_ln_t',type:'symbol',source:'wm_lnm',layout:{'text-field':['get','t'],'text-size':14,'text-font':['Noto Sans Bold'],'text-allow-overlap':true,'text-rotation-alignment':'viewport'},paint:{'text-color':['get','c'],'text-halo-color':'#fff','text-halo-width':3}})}
+ m.addLayer({id:'wm_ln_t',type:'symbol',source:'wm_lnm',layout:{'text-field':['get','t'],'text-size':14,'text-font':['Noto Sans Bold'],'text-allow-overlap':true,'text-rotation-alignment':'viewport'},paint:{'text-color':['get','c'],'text-halo-color':'#fff','text-halo-width':3}})
  // official district names + boundaries (same as Google Maps / national address) instead of OSM neighbourhood labels
  fetch('riyadh-districts.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(WM.map!==m)return;var P=[],T=[];
   (j.d||[]).forEach(function(d){d.r.forEach(function(r){P.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(function(q){return [q[1],q[0]]}).concat([[r[0][1],r[0][0]]])}})});T.push({type:'Feature',properties:{n:d.n},geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]}})});
   m.addSource('wm_db',{type:'geojson',data:{type:'FeatureCollection',features:P}});m.addSource('wm_dn',{type:'geojson',data:{type:'FeatureCollection',features:T}});
   m.addLayer({id:'wm_db',type:'line',source:'wm_db',minzoom:11,paint:{'line-color':'#8c96b4','line-width':1,'line-opacity':.5,'line-dasharray':[3,2]}},'wm_ln_c');
   m.addLayer({id:'wm_dn',type:'symbol',source:'wm_dn',minzoom:10.5,layout:{'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],11,12,13,15,16,18],'text-padding':4},paint:{'text-color':'#2f3542','text-halo-color':'rgba(255,255,255,.95)','text-halo-width':1.8}},'wm_ln_c');
-  sl('label_other','visibility','none')}).catch(function(){});
+  ['label_other','label_village','label_town'].forEach(function(id){sl(id,'visibility','none')})}).catch(function(){})}
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
  if(WM.panel===undefined)WM.panel=window.innerWidth>=900;if(WM.typ===undefined)WM.typ='';if(!WM.base)WM.base='str';if(WM.ln===undefined)WM.ln=false;
  $('#main').innerHTML='<div class="wm-wrap" id="wm_wrap"><div id="wm_map" aria-label="خريطة الأعمال"></div>'+
