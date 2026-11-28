@@ -33,6 +33,11 @@ rep("""(e.fault&&canWrite?'<button class="btn" data-act="qsync\"""", """(e.fault
 rep("""(canWrite?'<div class="ft"><button class="btn" data-act="qsync" title=""", """(true?'<div class="ft"><button class="btn" data-act="qsync" title=""")
 rep("""(canWrite?'<div class="ft"><button class="btn" data-act="qsync">""", """(true?'<div class="ft"><button class="btn" data-act="qsync">""")
 
+# website-only work map (MapLibre vector map; see site_map.py)
+sys.path.insert(0, here)
+import site_map
+h = site_map.apply(h)
+
 FB = 'https://www.gstatic.com/firebasejs/10.12.2/'
 head = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'

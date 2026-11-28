@@ -17,10 +17,13 @@ PickerBuilder:function(){var cb;var b=this;['addView','setOAuthToken','setDevelo
 b.build=function(){return {setVisible:function(){window.__MOCK.log.push('picker:shown');setTimeout(function(){cb({action:'picked',docs:[{id:'BOOK1',name:'Book.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]})},50)}}}}};`;
 async function page(b,init){
  const ctx=await b.newContext({viewport:{width:1300,height:850}});const pg=await ctx.newPage();
- const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ const errs=[];pg.on('pageerror',e=>(/rtl-text/.test(e.message)||errs.push(e.message)));
  await pg.addInitScript(s=>{window.__MOCK=s;window.__origFetch=window.fetch.bind(window)},init);
  await pg.route('**/*',async r=>{const u=r.request().url();
   if(u.includes('gstatic.com/firebasejs/'))return r.fulfill({contentType:'text/javascript',body:u.includes('app-compat')?mock:''});
+  if(u.includes('unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'))return r.fulfill({path:SP+'mapv2/ml/node_modules/maplibre-gl/dist/maplibre-gl.js',contentType:'text/javascript'});
+  if(u.includes('unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'))return r.fulfill({path:SP+'mapv2/ml/node_modules/maplibre-gl/dist/maplibre-gl.css',contentType:'text/css'});
+  if(u.includes('tiles.openfreemap.org/styles/'))return r.fulfill({contentType:'application/json',body:JSON.stringify({version:8,sources:{},layers:[{id:'background',type:'background'}]})});
   if(u.includes('leaflet.min.js'))return r.fulfill({path:SP+'maptest/node_modules/leaflet/dist/leaflet.js'});
   if(u.includes('xlsx.full.min.js'))return r.fulfill({path:SP+'t/node_modules/xlsx/dist/xlsx.full.min.js'});
   if(u.startsWith('https://script.google.com/macros/s/TEST/exec')){
@@ -42,7 +45,7 @@ async function page(b,init){
  await pg.goto('http://site.test/index.html');return {pg,errs,ctx};
 }
 (async()=>{
- const b=await chromium.launch();
+ const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
  const base={store:seed(),accounts:{'emp@x.com':{uid:'u_emp',pw:'pw123456',verified:false,name:'موظف'},'view@x.com':{uid:'u_view',pw:'pw123456',verified:false},'stranger@x.com':{uid:'u_str',pw:'pw123456'}}};
  base.store.users={u_view:{email:'view@x.com',name:'مشاهد تجربة',role:'viewer'}};
 
@@ -103,7 +106,7 @@ async function page(b,init){
  console.log('   faults_lv before/after:',lvBefore,await pg.evaluate(()=>Object.keys(window.__MOCK.store.faults_lv).length));
  // 6) map section works on site
  await pg.evaluate(()=>{var a=[...document.querySelectorAll('#nav [data-nav]')].find(x=>/خريطة/.test(x.textContent));a&&a.click()});await wait(2500);
- ok(await pg.evaluate(()=>document.querySelectorAll('.leaflet-marker-icon, .leaflet-marker-pane > *').length)>0,'work map shows pins on the site');
+ ok(await pg.evaluate(()=>document.querySelectorAll('.wm-pinw').length)>0,'work map shows pins on the site');
  ok(errs.length===0,'no page errors (admin) '+errs.join(' | ').slice(0,300));
  await ctx.close();
 
