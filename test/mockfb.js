@@ -21,10 +21,10 @@ function mkApp(name){
  A.authObj={get currentUser(){return A.cur},
   onAuthStateChanged:function(f){A.listeners.push(f);setTimeout(function(){f(A.cur)},0)},
   signInWithEmailAndPassword:async function(e,p){var a=accounts[e.toLowerCase()];if(!a||a.pw!==p){var x=new Error('bad');x.code='auth/invalid-credential';throw x}
-   var u={uid:a.uid,email:e.toLowerCase(),emailVerified:!!a.verified,displayName:a.name||''};setUser(u);return {user:u}},
+   var u={uid:a.uid,email:e.toLowerCase(),emailVerified:!!a.verified,displayName:a.name||'',getIdToken:async function(){return 'idt_'+a.uid}};setUser(u);return {user:u}},
   signInWithPopup:async function(p){var e=S.popupAccount;if(!e){var x=new Error('closed');x.code='auth/popup-closed-by-user';throw x}
    var a=accounts[e]||(accounts[e]={uid:uidFor(e),pw:null,verified:true,name:'Google '+e});
-   var u={uid:a.uid,email:e,emailVerified:true,displayName:a.name};setUser(u);S.log.push('popup:'+name+':'+(p.scopes||[]).join(','));return {user:u,credential:{accessToken:'tok_'+e}}},
+   var u={uid:a.uid,email:e,emailVerified:true,displayName:a.name,getIdToken:async function(){return 'idt_'+a.uid}};setUser(u);S.log.push('popup:'+name+':'+(p.scopes||[]).join(','));return {user:u,credential:{accessToken:'tok_'+e}}},
   createUserWithEmailAndPassword:async function(e,p){e=e.toLowerCase();if(accounts[e]){var x=new Error('in use');x.code='auth/email-already-in-use';throw x}
    accounts[e]={uid:uidFor(e),pw:p,verified:false};var u={uid:accounts[e].uid,email:e,emailVerified:false};setUser(u);return {user:u}},
   sendPasswordResetEmail:async function(e){S.log.push('reset:'+e)},

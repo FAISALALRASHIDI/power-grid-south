@@ -39,7 +39,9 @@ h = head + h + '\n</body>\n</html>\n'
 
 os.makedirs(out, exist_ok=True)
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
-shutil.copy(os.path.join(here, 'src', 'shim.js'), os.path.join(out, 'shim.js'))
+relay = os.environ.get('PGI_RELAY') or open(os.path.join(here, 'src', 'relay.txt')).read().strip()
+open(os.path.join(out, 'shim.js'), 'w', encoding='utf-8').write(
+    open(os.path.join(here, 'src', 'shim.js'), encoding='utf-8').read().replace('__RELAY__', relay))
 open(os.path.join(out, '.nojekyll'), 'w').close()
 # any wrong address under the site (e.g. a link copied with a trailing comma) goes to the main page
 open(os.path.join(out, '404.html'), 'w', encoding='utf-8').write(

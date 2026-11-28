@@ -9,6 +9,7 @@ const bk=JSON.parse(fs.readFileSync(SP+'full/pgi-backup-2026-11-27-full.json','u
 function seed(){const st={};for(const [c,L] of Object.entries(bk.data.collections)){st[c]={};L.forEach(d=>st[c][d.id]=d.data)}return st}
 const book=fs.readFileSync(SP+'book-drive7.xlsx');
 const mock=fs.readFileSync(__dirname+'/mockfb.js','utf8');
+const RELAYLOG=[];let STORE_REF={store:{}};
 // mock Google Picker: logs, then "picks" Book.xlsx
 const PICKER=`window.gapi={load:function(n,o){(o.callback||o)()}};window.google=window.google||{};google.picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},Action:{PICKED:'picked',CANCEL:'cancel'},
 DocsView:function(){this.setMimeTypes=function(){return this};this.setMode=function(){return this};this.setQuery=function(q){window.__MOCK.log.push('pickerq:'+q);return this}},
@@ -22,6 +23,12 @@ async function page(b,init){
   if(u.includes('gstatic.com/firebasejs/'))return r.fulfill({contentType:'text/javascript',body:u.includes('app-compat')?mock:''});
   if(u.includes('leaflet.min.js'))return r.fulfill({path:SP+'maptest/node_modules/leaflet/dist/leaflet.js'});
   if(u.includes('xlsx.full.min.js'))return r.fulfill({path:SP+'t/node_modules/xlsx/dist/xlsx.full.min.js'});
+  if(u.startsWith('https://script.google.com/macros/s/TEST/exec')){
+   const b=JSON.parse(r.request().postData()||'{}');RELAYLOG.push(b.op+':'+b.idToken);
+   const uid=String(b.idToken||'').replace('idt_','');const prof=(STORE_REF.store.users||{})[uid];
+   if(!prof||prof.disabled||!['admin','editor'].includes(prof.role))return r.fulfill({contentType:'application/json',body:JSON.stringify({error:'not_allowed'})});
+   const meta={id:'1WhG',name:'Book.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',modifiedTime:'2026-11-27T10:00:00Z'};
+   if(b.op==='get')meta.content=book.toString('base64');return r.fulfill({contentType:'application/json',body:JSON.stringify(meta)})}
   if(u.startsWith('https://apis.google.com/js/api.js'))return r.fulfill({contentType:'text/javascript',body:PICKER});
   if(u.startsWith('https://www.googleapis.com/drive/v3/')){
    const auth=r.request().headers()['authorization']||'';if(!auth.startsWith('Bearer tok_'))return r.fulfill({status:401,body:'{}'});
@@ -85,12 +92,12 @@ async function page(b,init){
  await pg.evaluate(()=>{try{localStorage.setItem('pgi_drv',JSON.stringify({id:'OLDID',name:'Book.xlsx'}))}catch(e){}});
  await pg.evaluate(()=>{var a=[...document.querySelectorAll('#nav [data-nav]')][0];a&&a.click()});await wait(500);
  const lvBefore=await pg.evaluate(()=>Object.keys(window.__MOCK.store.faults_lv).length);
+ STORE_REF.store=await pg.evaluate(()=>window.__MOCK.store);
  const q=await pg.$('[data-act="qsync"]');ok(!!q,'quick update button present');
  if(q){await q.click();await wait(4000);}
  const log=await pg.evaluate(()=>window.__MOCK.log.join(' '));
- ok(/popup:drive:https:\/\/www.googleapis.com\/auth\/drive.file/.test(log),'Drive sign-in asks only drive.file (no Google warning)');
- ok(/picker:shown/.test(log),'Google file picker opened to choose Book.xlsx (no access to old id)');
- ok(await pg.evaluate(()=>JSON.parse(localStorage.getItem('pgi_drv')).id)==='BOOK1','picked file remembered for next update');
+ ok(!/popup:drive/.test(log),'no Google window at all for Excel update (relay)');
+ ok(RELAYLOG.some(x=>x.startsWith('get:idt_')),'Excel read through the owner relay with the user sign-in token');
  const txt=await pg.evaluate(()=>document.body.innerText);
  ok(/تم التحديث|مطابق للملف|ملف التحديث|سيُنهي/.test(txt),'quick update finished with a result message');
  console.log('   faults_lv before/after:',lvBefore,await pg.evaluate(()=>Object.keys(window.__MOCK.store.faults_lv).length));

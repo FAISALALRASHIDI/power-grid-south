@@ -91,6 +91,7 @@ auth.onAuthStateChanged(async function(u){
   else ref.update({lastLogin:new Date().toISOString()}).catch(function(){});
  }catch(e){showLogin('تعذّر قراءة صلاحيات حسابك: '+esc(e.message||e.code),true,true);return}
  if(LG)LG.style.display='none';
+ if(RELAY.indexOf('https://')===0){try{if(!localStorage.getItem('pgi_drv'))localStorage.setItem('pgi_drv',JSON.stringify({id:'relay',name:'Book.xlsx'}))}catch(e){}}
  started=true;chip();readyRes();
 });
 
@@ -132,8 +133,24 @@ async function pickFile(query){
   pk.setVisible(true)})}
 var pcss=document.createElement('style');pcss.textContent='.picker-dialog-bg{z-index:100000!important}.picker-dialog{z-index:100001!important}';document.head.appendChild(pcss);
 function b64(buf){var a=new Uint8Array(buf),s='',CH=0x8000;for(var i=0;i<a.length;i+=CH)s+=String.fromCharCode.apply(null,a.subarray(i,i+CH));return btoa(s)}
+/* Excel relay (Apps Script in the owner's account): editors read the owner's Book.xlsx with no Google window */
+var RELAY='https://script.google.com/macros/s/AKfycbxheiucmq2v4TPtMvVsa9xjxm5OefeFVHv23WCyvXharAqUBedRbaj8S6UPPiLm91M3/exec';
+async function relay(op){
+ var tok=await me.getIdToken();
+ var r=await fetch(RELAY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:op,idToken:tok})});
+ if(!r.ok)throw {code:'tool_error',message:'الوسيط '+r.status};
+ var j=await r.json();
+ if(j.error==='not_allowed')throw {code:'tool_error',message:'التحديث من Excel للمحرر والمدير فقط.'};
+ if(j.error)throw {code:'tool_error',message:'الوسيط: '+j.error+(j.message?' — '+j.message:'')};
+ return j}
 var MCP={callTool:async function(server,tool,input){
  input=input||{};
+ if(RELAY.indexOf('https://')===0){
+  if(tool==='search_files'){var m1=await relay('meta');try{localStorage.setItem('pgi_drv',JSON.stringify({id:m1.id,name:m1.name}))}catch(e){}
+   return {payload:{files:[{id:m1.id,title:m1.name,name:m1.name,mimeType:m1.mimeType,modifiedTime:m1.modifiedTime}]}}}
+  if(tool==='get_file_metadata'){var m2=await relay('meta');return {payload:{id:m2.id,title:m2.name,mimeType:m2.mimeType,modifiedTime:m2.modifiedTime}}}
+  if(tool==='download_file_content'){var m3=await relay('get');return {payload:{content:m3.content}}}
+ }
  if(tool==='search_files'){
   var q=String(input.query||'').replace(/\btitle\b/g,'name');
   var j=await driveApi('files?q='+encodeURIComponent(q)+'&orderBy='+encodeURIComponent(input.orderBy||'modifiedTime desc')+'&pageSize='+(input.pageSize||10)+'&fields=files(id,name,mimeType,modifiedTime,size)&supportsAllDrives=true&includeItemsFromAllDrives=true');
