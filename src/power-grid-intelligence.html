@@ -530,8 +530,8 @@ function render(){renderNav();recompute();
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
-var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحطة',1],['subscription','رقم الاشتراك'],['feederNo','رقم الفيدر'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول'],['actions','الملاحظات / الإجراء',0,1]],
- hv:[['taskNo','رقم المهمة',1],['feederNo','الرئيسي (رقم الفيدر)',1],['isoPoints','نقاط العزل'],['stationNo','رقم المحطة (إن وجد)'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول'],['actions','مستوى الإصلاح / الإجراء',0,1]]};
+var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحطة',1],['subscription','رقم الاشتراك'],['feederNo','رقم الفيدر'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول',1],['actions','الملاحظات / الإجراء',0,1]],
+ hv:[['taskNo','رقم المهمة',1],['feederNo','الرئيسي (رقم الفيدر)',1],['isoPoints','نقاط العزل'],['stationNo','رقم المحطة (إن وجد)'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول',1],['actions','مستوى الإصلاح / الإجراء',0,1]]};
 function chParse(text,hv){
  var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),district:'',consultant:'',contractor:'',actions:'',lat:'',lng:''},free=[],prob='';
  var L=String(text||'').replace(/\r/g,'').split('\n');
@@ -597,6 +597,7 @@ function chCheck(m){var d=m.d,hv=m.t==='hv',n=[];
  if(!d.taskNo)n.push(['bad','رقم المهمة مطلوب، هو اللي يربط العطل بملف Excel.']);
  if(!hv&&!d.stationNo)n.push(['bad','رقم المحطة مطلوب للمنخفض.']);
  if(hv&&!d.feederNo)n.push(['bad','رقم الرئيسي مطلوب للمتوسط.']);
+ if(!d.contractor)n.push(['bad','اختر المقاول، الخانة مطلوبة.']);
  var ex=d.taskNo&&S[m.t].filter(function(f){return String(f.taskNo||f.faultNo)===String(d.taskNo)})[0];
  if(ex)n.push(['w','رقم المهمة '+d.taskNo+' مسجل مسبقاً'+(isOpen(ex)?'':' (منتهي)')+'. التسجيل يحدّث نفس العطل ولا يكرره.']);
  if(!hv&&d.stationNo){var reg=S.stations.filter(function(x){return String(x.no)===d.stationNo})[0];if(!reg){if(REFst==='ok'&&refOf(d.stationNo)&&!refOf(d.stationNo).none)n.push(['ok','الموقع من دليل GIS ✓']);else n.push(['w','المحطة غير مسجلة في النظام.'])}}
