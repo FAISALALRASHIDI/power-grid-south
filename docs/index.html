@@ -2196,7 +2196,7 @@ function wmAge(o){var d=String((o.f&&o.f.date)||'').trim(),m=d.match(/^(\d{4})-(
  if(m)t=new Date(+m[1],+m[2]-1,+m[3]);else{m=d.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);if(m)t=new Date(+m[3],+m[2]-1,+m[1])}
  if(!t||isNaN(t))return -1;var n=new Date();n.setHours(0,0,0,0);return Math.max(0,Math.round((n-t)/864e5))}
 function wmLev(a){return a<0?'':a>7?'r':a>wmT()?'o':'g'}
-function wmHalo(o){return wmLev(wmAge(o))==='r'?'<i class="wm-halo"></i>':''}
+function wmHalo(o){return ''}
 function wmBadge(o){var a=wmAge(o),l=wmLev(a);if(!l)return '';return '<span class="wm-age '+l+'" title="'+a+' يوم من البلاغ">'+a+'</span>'}
 function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)&&wmAge(o)>T}).sort(function(a,b){return wmAge(b)-wmAge(a)});
  var all=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)}),nr=all.filter(function(o){return wmAge(o)>7}).length,no=all.filter(function(o){var a=wmAge(o);return a>T&&a<=7}).length,ng=all.filter(function(o){var a=wmAge(o);return a>=0&&a<=T}).length;
