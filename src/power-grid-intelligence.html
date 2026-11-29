@@ -599,7 +599,7 @@ function chCheck(m){var d=m.d,hv=m.t==='hv',n=[];
  if(hv&&!d.feederNo)n.push(['bad','رقم الرئيسي مطلوب للمتوسط.']);
  var ex=d.taskNo&&S[m.t].filter(function(f){return String(f.taskNo||f.faultNo)===String(d.taskNo)})[0];
  if(ex)n.push(['w','رقم المهمة '+d.taskNo+' مسجل مسبقاً'+(isOpen(ex)?'':' (منتهي)')+'. التسجيل يحدّث نفس العطل ولا يكرره.']);
- if(!hv&&d.stationNo){var reg=S.stations.filter(function(x){return String(x.no)===d.stationNo})[0];if(!reg)n.push(['w',REFst==='ok'&&refOf(d.stationNo)&&!refOf(d.stationNo).none?'المحطة غير مسجلة في النظام، وموقعها موجود في دليل GIS.':'المحطة غير مسجلة في النظام.'])}
+ if(!hv&&d.stationNo){var reg=S.stations.filter(function(x){return String(x.no)===d.stationNo})[0];if(!reg){if(REFst==='ok'&&refOf(d.stationNo)&&!refOf(d.stationNo).none)n.push(['ok','الموقع من دليل GIS ✓']);else n.push(['w','المحطة غير مسجلة في النظام.'])}}
  if(d.contractor&&!S.contractors.some(function(c){return norm(c.name)===norm(d.contractor)}))n.push(['w','المقاول «'+d.contractor+'» غير موجود في قائمة المقاولين.']);
  return {notes:n,ok:!n.some(function(x){return x[0]==='bad'}),ex:ex}}
 function chCard(m,i){var hv=m.t==='hv',ck=chCheck(m),dis=m.done?' disabled':'';
