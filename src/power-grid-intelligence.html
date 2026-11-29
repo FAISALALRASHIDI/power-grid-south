@@ -541,9 +541,10 @@ function chParse(text,hv){
   [/^(location|loc|site)\b|^الموقع|^اللوكيشن/i,'loc'],[/^(iso(lation)?(\s*points?)?|isolat)\b|^نقاط\s*العزل|^العزل/i,'isoPoints'],[/^(contractor)\b|^المقاول/i,'contractor'],[/^(date)\b|^التاريخ/i,'date']];
  L.forEach(function(raw){var ln=nd(raw).replace(/^[\s‏‎*•▪️◽️🔸🔹🔶🔷➖\-–—_:.]+/,'').replace(/[‏‎]/g,'').trim();if(!ln||/^[-_—–=]{3,}$/.test(ln))return;
   var tk=ln.match(/^(\d{6,})\s*رقم\s*المهم[ةه]$/)||ln.match(/^رقم\s*المهم[ةه]\s*[:：]?\s*(\d{6,})$/);if(tk){d.taskNo=tk[1];return}
-  var ci=ln.search(/[:：]/),key=null,val='';
+  if(/^[^:：=]{1,30}[:：=]\s*$/.test(ln))return; /* a label with no value, e.g. «Temporary=» */
+  var ci=ln.search(/[:：=]/),key=null,val='';
   if(ci>0){var k=ln.slice(0,ci).trim().replace(/\s+no\.?$/i,'').replace(/\s+number$/i,'');lab.some(function(x){if(x[0].test(k)){key=x[1];return true}});val=ln.slice(ci+1).trim()}
-  if(!key){lab.some(function(x){var m=ln.match(x[0]);if(m&&m.index===0){var rest=ln.slice(m[0].length).replace(/^\s*(no\.?|number)?\s*[:：]?\s*/i,'');if(rest){key=x[1];val=rest}return true}})}
+  if(!key){lab.some(function(x){var m=ln.match(x[0]);if(m&&m.index===0){var rest=ln.slice(m[0].length).replace(/^\s*(no\.?|number)?\s*[:：=]?\s*/i,'');if(rest){key=x[1];val=rest}return true}})}
   if(!key){free.push(ln);return}
   if(key==='prob'){prob=val;return}
   if(key==='loc'){var g=val.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);if(g){d.lat=g[1];d.lng=g[2]}else if(/https?:\/\//.test(val))d.mapUrl=val;return}
@@ -658,7 +659,10 @@ async function chExcel(ek,f){var sv=drvSaved();if(!sv)throw new Error('ملف Ex
  for(var i=0;i<Math.min(aoa.length,10);i++){var mm=impMap(aoa[i]||[]);if(mm.stationNo!=null||mm.taskNo!=null){hi=i;break}}
  var map=impMap(aoa[hi]||[]),tc=map.taskNo!=null?map.taskNo:map.faultNo;if(tc==null)throw new Error('لم أجد عمود «رقم المهمة» في الورقة');
  var cells={},put=function(k,v){if(map[k]!=null&&v!=null&&String(v)!=='')cells[map[k]+rg.s.c+1]=String(v)};
- put('taskNo',f.taskNo);put('stationNo',f.stationNo);put('subscription',f.subscription);put('feederNo',f.feederNo);put('desc',f.desc);put('date',f.date);put('contractor',f.contractor);put('actions',f.actions);put('consultant',f.consultant);
+ put('taskNo',f.taskNo);put('stationNo',f.stationNo);
+ /* subscription 727/09/08 → المنطقه 727 · الكشف 09 · التسلسل 08 (only a single, well-formed number is split) */
+ var sp=String(f.subscription||'').trim().match(/^(\d+)\s*[\/\-]\s*(\d+)\s*[\/\-]\s*(\d+)$/);
+ if(sp&&map.kashf!=null&&map.seq!=null){put('subscription',sp[1]);put('kashf',sp[2]);put('seq',sp[3])}else put('subscription',f.subscription);put('feederNo',f.feederNo);put('desc',f.desc);put('date',f.date);put('contractor',f.contractor);put('actions',f.actions);put('consultant',f.consultant);
  if(ek==='hv'&&f.isoPoints&&map.iso.length){var ip=String(f.isoPoints).split(/\s*-\s*/);map.iso.forEach(function(ci,j){if(ip[j])cells[ci+rg.s.c+1]=ip[j]})}
  var row=0;for(var q=hi+1;q<aoa.length;q++){if(String(nd(aoa[q][tc]==null?'':aoa[q][tc])).replace(/\s+/g,'')===String(f.taskNo)){row=q+rg.s.r+1;break}}
  var res=await window.pgiExcelWrite({sheet:nm,row:row,headerRow:hi+rg.s.r+1,taskCol:tc+rg.s.c+1,task:String(f.taskNo),cells:cells});
@@ -1740,7 +1744,7 @@ function openReport(ek){
 }
 
 /* ---------- Excel import (station number = link key for LV; task number = fault number) ---------- */
-var IMPH={stationNo:['رقم المحطه','المحطه','محطه'],subscription:['الاشتراك','رقم الاشتراك','المنطقه'],feederNo:['الرئيسي','رئيسي','رئيسيه','الفيدر','رقم الفيدر','الدائره','رقم الدائره'],desc:['وصف العطل','وصف العمل','الوصف'],taskNo:['رقم المهمه','المهمه'],faultNo:['رقم العطل','رقم البلاغ'],date:['تاريخ بدايه العطل','تاريخ بدايه','تاريخ البلاغ','تاريخ العطل','التاريخ'],actions:['الاجراء الحالي','الاجراء','الاجراءات','مستوي الاصلاح','الملاحظات','ملاحظات'],contractor:['اسم المقاول','المقاول','مقاول'],status:['حاله العطل','الحاله'],consultant:['الاستشاري','استشاري'],remaining:['الوقت المتبقي للانتهاء','الوقت المتبقي','وقت الانتهاء'],ada:['ada'],direction:['الاتجاه']};
+var IMPH={stationNo:['رقم المحطه','المحطه','محطه'],subscription:['الاشتراك','رقم الاشتراك','المنطقه'],feederNo:['الرئيسي','رئيسي','رئيسيه','الفيدر','رقم الفيدر','الدائره','رقم الدائره'],desc:['وصف العطل','وصف العمل','الوصف'],taskNo:['رقم المهمه','المهمه'],faultNo:['رقم العطل','رقم البلاغ'],date:['تاريخ بدايه العطل','تاريخ بدايه','تاريخ البلاغ','تاريخ العطل','التاريخ'],actions:['الاجراء الحالي','الاجراء','الاجراءات','مستوي الاصلاح','الملاحظات','ملاحظات'],contractor:['اسم المقاول','المقاول','مقاول'],status:['حاله العطل','الحاله'],consultant:['الاستشاري','استشاري'],remaining:['الوقت المتبقي للانتهاء','الوقت المتبقي','وقت الانتهاء'],ada:['ada'],direction:['الاتجاه'],kashf:['الكشف'],seq:['التسلسل']};
 var IMPS=null;
 function xDate(v){
  if(v==null||v==='')return {d:''};
