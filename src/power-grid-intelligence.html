@@ -1807,23 +1807,40 @@ function planImport(ek,aoa){
  return {items:items,map:map};
 }
 async function commitImport(ek,plan){
- var e=E[ek],n=0,u=0,bad=0;
+ var e=E[ek],n=0,u=0,bad=0;try{await refReady()}catch(x){}
  for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip')continue;
   try{
    if(it.state==='upd'){
     var p={updatedAt:now(),updatedBy:uid||''};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
     await db.doc(e.coll+'/'+it.ex._id).update(p);u++;
    }else{
-    var data=Object.assign({},it.d),res=resolveFault(data);applyRes(data,res);
-    if(!data.consultant&&it.srcC){data.consultant=it.srcC;data.consultantStatus='excel';data.consultantReason='من ملف Excel'}
+    var data=Object.assign({},it.d),od=await locDistrict(data,ek==='hv');if(od)data.district=od;
+    var res=locRes(data,od);applyRes(data,res);
+    if(it.srcC&&consList(false).indexOf(it.srcC)<0){data.consultant=it.srcC;data.consultantStatus='excel';data.consultantReason='استشاري سابق في ملف Excel، يبقى الموقع معه'}
+    else if(!data.consultant&&it.srcC){data.consultant=it.srcC;data.consultantStatus='excel';data.consultantReason='من ملف Excel — يحتاج تأكيد ('+needWhy(res,od)+')'}
     data.source='excel';data.createdAt=now();data.createdBy=uid||'';data.updatedAt=now();data.updatedBy=uid||'';
     await db.doc(e.coll+'/'+db.collection(e.coll).doc().id).set(data);n++;
    }
   }catch(x){bad++}
  }
  if(n||u)logOp('إضافة',e,'استيراد Excel: '+n+' جديد، '+u+' محدّث');
+ try{await fixConsultants(ek)}catch(x){}
  return {n:n,u:u,bad:bad};
 }
+/* the district always comes from the station/feeder location on the official district boundaries,
+   and the consultant from the zones table — the consultant written in Excel is used only when that fails */
+async function refReady(){if(REFst!=='ok'){if(REFst!=='loading')loadRef();for(var i=0;i<150&&REFst==='loading';i++)await new Promise(function(r){setTimeout(r,100)})}}
+function locRes(f,od){var r=resolveFault(f);if(od&&r.reason)r.reason=r.reason.split('حقل «الحي» في البلاغ').join('حي موقع المحطة (حدود الأحياء الرسمية)');return r}
+function needWhy(res,od){return res.status==='conflict'?res.reason:od?'الحي «'+od+'» غير موجود في جدول النطاقات':'لا يوجد موقع للمحطة'}
+async function locDistrict(f,hv){var c=chCoords(f,hv);return c?await chOfficial(c.p):''}
+async function fixConsultants(ek){await refReady();var hv=ek==='hv',known=consList(false),k=0;
+ var L=S[ek].filter(function(f){return isOpen(f)&&f.consultantStatus!=='manual'&&!(f.consultant&&known.indexOf(f.consultant)<0)});
+ for(var i=0;i<L.length;i++){var f=L[i],od=await locDistrict(f,hv),q=Object.assign({},f);if(od)q.district=od;
+  var res=locRes(q,od),p=null;
+  if(res.status==='ok'&&res.consultant){if(res.consultant!==f.consultant||f.consultantStatus!=='ok'||(od&&od!==f.district)){p={};applyRes(p,res);if(od)p.district=od}}
+  else if(f.consultant&&f.consultantStatus==='excel'&&!/يحتاج تأكيد/.test(f.consultantReason||'')){p={consultantReason:'من ملف Excel — يحتاج تأكيد ('+needWhy(res,od)+')'};if(od&&od!==f.district)p.district=od}
+  if(p){try{await db.doc(E[ek].coll+'/'+f._id).update(p);k++}catch(x){}}}
+ return k}
 function loadXlsx(){return new Promise(function(res,rej){if(window.XLSX)return res(window.XLSX);var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=function(){res(window.XLSX)};s.onerror=function(){rej(new Error('تعذّر تحميل قارئ Excel'))};document.head.appendChild(s)})}
 function renderImpPlan(ek,plan){
  var box=$('#im_out');
