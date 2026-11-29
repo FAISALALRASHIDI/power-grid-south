@@ -317,6 +317,9 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .wm-pick{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:600;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#202124;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.25);padding:12px 14px;width:min(420px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px;font-size:13px;box-sizing:border-box}
 .wm-pick span{color:#5f6368}.wm-pick input{font:14px var(--mono,monospace);padding:8px 10px;border:1px solid #c7ccd1;border-radius:10px;background:#fff;color:#202124}
 .wm-pick small{color:#c5221f}
+.wm-home{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#1a73e8;font:700 14.5px inherit;font-family:inherit;padding:0 10px;height:40px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.wm-home:hover{background:rgba(26,115,232,.08)}
+.wm-sep{flex:none;width:1px;height:24px;background:#dadce0}
 .wm-pinw{cursor:pointer}
 .wm-age{position:absolute;top:-7px;left:22px;min-width:20px;height:19px;padding:0 6px;box-sizing:border-box;border-radius:10px;border:2px solid #fff;color:#fff;font:700 11px/15px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);pointer-events:none;direction:ltr}
 .wm-age.o{background:#f29900}.wm-age.r{background:#d93025}.wm-age.g{background:#1e8e3e}
@@ -2158,7 +2161,7 @@ function wmStyle(m){var sp=function(id,k,v){if(m.getLayer(id))try{m.setPaintProp
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
  if(WM.panel===undefined)WM.panel=window.innerWidth>=900;if(WM.typ===undefined)WM.typ='';if(!WM.base)WM.base='str';if(WM.ln===undefined)WM.ln=false;
  $('#main').innerHTML='<div class="wm-wrap" id="wm_wrap"><div id="wm_map" aria-label="خريطة الأعمال"></div>'+
-  '<div class="wm-top"><div class="wm-bar g"><button class="wm-ib" data-act="wmback" title="رجوع للوحة التحكم" aria-label="رجوع">'+WMI.back+'</button>'+WMI.search+'<input id="wm_q" type="search" placeholder="البحث برقم محطة أو مهمة أو اسم مقاول أو حي…" autocomplete="off" aria-label="بحث في الخريطة"><button class="wm-ib" data-act="wmlay" title="نوع الخريطة" aria-label="نوع الخريطة">'+WMI.layers+'</button></div>'+
+  '<div class="wm-top"><div class="wm-bar g"><button class="wm-home" data-act="wmback" title="رجوع للوحة التحكم" aria-label="رجوع للوحة التحكم"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg><span>لوحة التحكم</span></button><i class="wm-sep"></i>'+WMI.search+'<input id="wm_q" type="search" placeholder="البحث برقم محطة أو مهمة أو اسم مقاول أو حي…" autocomplete="off" aria-label="بحث في الخريطة"><button class="wm-ib" data-act="wmlay" title="نوع الخريطة" aria-label="نوع الخريطة">'+WMI.layers+'</button></div>'+
   '<div class="wm-res g" id="wm_res" hidden></div>'+
   '<div class="wm-chips"><button class="wm-chip g" id="wm_cb" data-act="wmpanel">'+WMI.users+'<span id="wm_cl">المقاولين</span>'+WMI.chev+'</button><button class="wm-chip g" id="wm_tb" data-act="wmtype">'+WMI.bag+'<span id="wm_tl"></span>'+WMI.chev+'</button>'+
   '<button class="wm-chip g" id="wm_lb" data-act="wmln">'+WMI.dist+'المسافات <span id="wm_ls"></span></button><button class="wm-chip g late" id="wm_ob" data-act="wmold">⚠ متأخرة <b id="wm_oc">0</b></button><button class="wm-chip g" id="wm_mb" data-act="wmmiss">'+WMI.nopin+'بلا موقع <b id="wm_mc">0</b></button>'+
