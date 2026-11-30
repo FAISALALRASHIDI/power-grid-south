@@ -599,7 +599,7 @@ var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحط�
 function chParse(text,hv){
  var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),district:'',consultant:'',contractor:'',actions:'',lat:'',lng:''},free=[],prob='',rfNo='';
  var L=String(text||'').replace(/\r/g,'').split('\n');
- var lab=[[/^(sub\s*scription|subscr|account)\b|رقم\s*الاشتراك|^الاشتراك|^الاشتراكات/i,'subscription'],[/^(sub\s*station|s\/s|substation|station)\b|رقم\s*المحط[ةه]|^المحط[ةه]/i,'stationNo'],
+ var lab=[[/^(sub\s*scription|subscr|account)\b|رقم\s*الاشتراك|^الاشتراك|^الاشتراكات/i,'subscription'],[/^(sub\s*st[a-z]*|s\/s|station)\b|رقم\s*المحط[ةه]|^المحط[ةه]/i,'stationNo'],
   [/^(fe+d[ae]r|feeder|main\s*feeder|main)\b|^الفيدر|^الرئيسي[ةه]?|رقم\s*الفيدر|رقم\s*الدائر[ةه]/i,'feederNo'],[/^(task|job)\b/i,'skip'],[/رقم\s*المهم[ةه]|^المهم[ةه]/i,'taskNo'],
   [/^(problem|fault|issue)\b|^المشكل[ةه]|^العطل|^نوع\s*العطل|^وصف\s*العطل/i,'prob'],[/^(customers?|cust|consumers?)\b|عدد\s*المشتركين|^المشتركين|^المتأثرين/i,'customers'],
   [/^(location|loc|site)\b|^الموقع|^اللوكيشن/i,'loc'],[/^(iso(lation)?(\s*points?)?|isolat)\b|^نقاط\s*العزل|^العزل/i,'isoPoints'],[/^(contractor)\b|^المقاول/i,'contractor'],[/^(date)\b|^التاريخ/i,'date']];
@@ -608,9 +608,9 @@ function chParse(text,hv){
   var tk=ln.match(/^(\d{6,})\s*رقم\s*المهم[ةه]$/)||ln.match(/^رقم\s*المهم[ةه]\s*[:：]?\s*(\d{6,})$/);if(tk){d.taskNo=tk[1];return}
   if(/^[^:：=]{1,30}[:：=]\s*$/.test(ln))return; /* a label with no value, e.g. «Temporary=» */
   var ci=ln.search(/[:：=]/),key=null,val='';
-  if(ci>0){var k=ln.slice(0,ci).trim().replace(/\s+no\.?$/i,'').replace(/\s+number$/i,'');lab.some(function(x){if(x[0].test(k)){key=x[1];return true}});val=ln.slice(ci+1).trim()}
+  if(ci>0){var k=ln.slice(0,ci).trim().replace(/\s+(no|on|n0)\.?$/i,'').replace(/\s+number$/i,'');lab.some(function(x){if(x[0].test(k)){key=x[1];return true}});val=ln.slice(ci+1).trim()}
   if(!key){lab.some(function(x){var m=ln.match(x[0]);if(m&&m.index===0){var rest=ln.slice(m[0].length).replace(/^\s*(no\.?|number)?\s*[:：=]?\s*/i,'');if(rest){key=x[1];val=rest}return true}})}
-  if(!key){free.push(ln);return}
+  if(!key){if(/^(location|loc|site|temporary|customers?|problem|subscription|sub\s*st[a-z]*|fe+d[ae]r|feeder|task)(\s+(no|on))?\.?\s*[:：=]?\s*(👇|⬇️)?$/i.test(ln))return;free.push(ln);return}
   if(key==='skip')return; /* «Task no» from the report is not ours — ignored (user, 30-11-2026) */
   if(key==='prob'){prob=val;return}
   if(key==='loc'){var g=val.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);if(g){d.lat=g[1];d.lng=g[2]}else if(/https?:\/\//.test(val))d.mapUrl=val;return}
