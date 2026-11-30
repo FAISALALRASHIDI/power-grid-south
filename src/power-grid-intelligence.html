@@ -556,9 +556,9 @@ function chParse(text,hv){
   if(key==='taskNo'||key==='stationNo'||key==='feederNo'){val=val.replace(/\s+/g,'');if(key!=='feederNo'||!/^\d+$/.test(val)){var mm=val.match(/\d+/);if(key!=='feederNo')val=mm?mm[0]:''}}
   if(key==='isoPoints')val=val.replace(/\s*[-–—\/|،,]\s*/g,' - ');
   if(val)d[key]=val});
- // free lines: an Arabic description and/or a long number = task
+ // free lines: an Arabic description; a bare number is not taken as the task (only «رقم العطل»)
  if(rfNo)d.taskNo=rfNo; /* «رقم العطل …» is our task number (رقم المهمة in Excel) */
- free.forEach(function(ln){var m=ln.match(/^(\d{7,})$/);if(m&&!d.taskNo){d.taskNo=m[1];return}if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
+ free.forEach(function(ln){if(/^\d+$/.test(ln))return;if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
  if(!d.desc)d.desc=prob;else if(prob&&d.desc.indexOf(prob)<0)d.desc=d.desc+' ('+prob+')';
  if(hv&&!d.feederNo&&d.stationNo&&!d.isoPoints){d.feederNo=d.stationNo;d.stationNo=''}
  if(!d.actions)d.actions='بلاغ جديد';
