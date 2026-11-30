@@ -555,6 +555,7 @@ function chParse(text,hv){
   if(key==='isoPoints')val=val.replace(/\s*[-–—\/|،,]\s*/g,' - ');
   if(val)d[key]=val});
  // free lines: an Arabic description and/or a long number = task
+ free=free.filter(function(ln){return !/^رقم\s*العطل\s*[:：=]?\s*\d{6,}$/.test(ln)}); /* «رقم العطل …» = repair task (مهمة الإصلاح), entered by others — not ours */
  free.forEach(function(ln){var m=ln.match(/^(\d{7,})$/);if(m&&!d.taskNo){d.taskNo=m[1];return}if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
  if(!d.desc)d.desc=prob;else if(prob&&d.desc.indexOf(prob)<0)d.desc=d.desc+' ('+prob+')';
  if(hv&&!d.feederNo&&d.stationNo&&!d.isoPoints){d.feederNo=d.stationNo;d.stationNo=''}
