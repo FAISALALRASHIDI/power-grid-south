@@ -540,7 +540,7 @@ function chParse(text,hv){
   [/^(problem|fault|issue)\b|^المشكل[ةه]|^العطل|^نوع\s*العطل|^وصف\s*العطل/i,'prob'],[/^(customers?|cust|consumers?)\b|عدد\s*المشتركين|^المشتركين|^المتأثرين/i,'customers'],
   [/^(location|loc|site)\b|^الموقع|^اللوكيشن/i,'loc'],[/^(iso(lation)?(\s*points?)?|isolat)\b|^نقاط\s*العزل|^العزل/i,'isoPoints'],[/^(contractor)\b|^المقاول/i,'contractor'],[/^(date)\b|^التاريخ/i,'date']];
  L.forEach(function(raw){var ln=nd(raw).replace(/^[\s‏‎*•▪️◽️🔸🔹🔶🔷➖\-–—_:.]+/,'').replace(/[‏‎]/g,'').trim();if(!ln||/^[-_—–=]{3,}$/.test(ln))return;
-  var rf=ln.match(/^رقم\s*(?:ال)?عطل\s*[:：=]?\s*(\d{6,})$/)||ln.match(/^(\d{6,})\s*رقم\s*(?:ال)?عطل$/);if(rf){rfNo=rf[1];return}
+  var rf=ln.match(/^(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?\s*(\d{6,})$/)||ln.match(/^(\d{6,})\s*(?:رقم\s*)?(?:ال)?عطل$/);if(rf){rfNo=rf[1];return}
   var tk=ln.match(/^(\d{6,})\s*رقم\s*المهم[ةه]$/)||ln.match(/^رقم\s*المهم[ةه]\s*[:：]?\s*(\d{6,})$/);if(tk){d.taskNo=tk[1];return}
   if(/^[^:：=]{1,30}[:：=]\s*$/.test(ln))return; /* a label with no value, e.g. «Temporary=» */
   var ci=ln.search(/[:：=]/),key=null,val='';
