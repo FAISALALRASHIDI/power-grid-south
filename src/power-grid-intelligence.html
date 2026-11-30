@@ -533,13 +533,15 @@ var CH={typ:'lv',msgs:[],draft:'',n:0};
 var CHF={lv:[['taskNo','رقم المهمة',1],['stationNo','رقم المحطة',1],['subscription','رقم الاشتراك'],['feederNo','رقم الفيدر'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول',1],['actions','الملاحظات / الإجراء',0,1]],
  hv:[['taskNo','رقم المهمة',1],['feederNo','الرئيسي (رقم الفيدر)',1],['isoPoints','نقاط العزل'],['stationNo','رقم المحطة (إن وجد)'],['desc','وصف العطل',0,1],['customers','عدد المشتركين المتأثرين'],['date','تاريخ البلاغ'],['district','الحي'],['consultant','الاستشاري'],['contractor','المقاول',1],['actions','مستوى الإصلاح / الإجراء',0,1]]};
 function chParse(text,hv){
- var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),district:'',consultant:'',contractor:'',actions:'',lat:'',lng:''},free=[],prob='',rfNo='';
+ var d={taskNo:'',stationNo:'',subscription:'',feederNo:'',isoPoints:'',desc:'',customers:'',date:todayStr(),district:'',consultant:'',contractor:'',actions:'',lat:'',lng:''},free=[],prob='',rfNo='',rfWait=0;
  var L=String(text||'').replace(/\r/g,'').split('\n');
- var lab=[[/^(sub\s*scription|subscr|account)\b|رقم\s*الاشتراك|^الاشتراك|^الاشتراكات/i,'subscription'],[/^(sub\s*st[a-z]*|s\/s|station)\b|رقم\s*المحط[ةه]|^المحط[ةه]/i,'stationNo'],
+ var lab=[[/^(sub\s*scr[a-z]*|subscr|account)\b|رقم\s*الاشتراك|^الاشتراك|^الاشتراكات/i,'subscription'],[/^(sub\s*st[a-z]*|s\/s|station)\b|رقم\s*المحط[ةه]|^المحط[ةه]/i,'stationNo'],
   [/^(fe+d[ae]r|feeder|main\s*feeder|main)\b|^الفيدر|^الرئيسي[ةه]?|رقم\s*الفيدر|رقم\s*الدائر[ةه]/i,'feederNo'],[/^(task|job)\b/i,'skip'],[/رقم\s*المهم[ةه]|^المهم[ةه]/i,'taskNo'],
-  [/^(problem|fault|issue)\b|^المشكل[ةه]|^العطل|^نوع\s*العطل|^وصف\s*العطل/i,'prob'],[/^(customers?|cust|consumers?)\b|عدد\s*المشتركين|^المشتركين|^المتأثرين/i,'customers'],
+  [/^(prob[a-z]*|fault|issue)\b|^المشكل[ةه]|^العطل|^نوع\s*العطل|^وصف\s*العطل/i,'prob'],[/^(c[ou]s?t[ou]m[ae]rs?|cust|consumers?)\b|عدد\s*المشتركين|^المشتركين|^المتأثرين/i,'customers'],
   [/^(location|loc|site)\b|^الموقع|^اللوكيشن/i,'loc'],[/^(iso(lation)?(\s*points?)?|isolat)\b|^نقاط\s*العزل|^العزل/i,'isoPoints'],[/^(contractor)\b|^المقاول/i,'contractor'],[/^(date)\b|^التاريخ/i,'date']];
  L.forEach(function(raw){var ln=nd(raw).replace(/^[\s‏‎*•▪️◽️🔸🔹🔶🔷➖\-–—_:.]+/,'').replace(/[‏‎]/g,'').trim();if(!ln||/^[-_—–=]{3,}$/.test(ln))return;
+  if(rfWait){rfWait=0;var nx=ln.match(/^(\d{6,})$/);if(nx){rfNo=nx[1];return}}
+  if(/^(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?$/.test(ln)){rfWait=1;return}
   var rf=ln.match(/^(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?\s*(\d{6,})$/)||ln.match(/^(\d{6,})\s*(?:رقم\s*)?(?:ال)?عطل$/);if(rf){rfNo=rf[1];return}
   var tk=ln.match(/^(\d{6,})\s*رقم\s*المهم[ةه]$/)||ln.match(/^رقم\s*المهم[ةه]\s*[:：]?\s*(\d{6,})$/);if(tk){d.taskNo=tk[1];return}
   if(/^[^:：=]{1,30}[:：=]\s*$/.test(ln))return; /* a label with no value, e.g. «Temporary=» */
