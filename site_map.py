@@ -76,7 +76,7 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .wm-ag{flex:none;min-width:58px;text-align:center;border-radius:8px;padding:3px 0;font-weight:700;color:#fff;font-size:12.5px}
 .wm-oi{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;border-top:1px solid rgba(0,0,0,.07);padding:9px 2px;font-size:13.5px;cursor:pointer}.wm-oi>div{flex:1;min-width:0}.wm-oi small{display:block;color:#59616a;overflow-wrap:anywhere}
 .wm-oth{font:inherit;font-size:12.5px;border:1px solid #c7ccd1;border-radius:8px;padding:3px 6px;background:#fff;color:#202124}
-.wm-pin{display:block;width:34px;height:46px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4));transition:transform .15s;transform-origin:50% 100%}.wm-pin.on{transform:scale(1.3)}
+.wm-pin{display:block;width:28px;height:37px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4));transition:transform .15s;transform-origin:50% 100%}.wm-pin.on{transform:scale(1.3)}
 .wm-me{width:14px;height:14px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25)}
 .wm-wrap .maplibregl-ctrl-attrib{font-size:9px;background:rgba(255,255,255,.6)}
 .wm-wrap .maplibregl-ctrl-bottom-left,.wm-wrap .maplibregl-ctrl-bottom-right{z-index:500}
@@ -169,6 +169,9 @@ function wmAge(o){var d=String((o.f&&o.f.date)||'').trim(),m=d.match(/^(\d{4})-(
  if(!t||isNaN(t))return -1;var n=new Date();n.setHours(0,0,0,0);return Math.max(0,Math.round((n-t)/864e5))}
 function wmLev(a){return a<0?'':a>7?'r':a>wmT()?'o':'g'}
 function wmHalo(o){return ''}
+/* pin with the overdue day-count inside it (user, 01-12-2026): smaller pin, number in place of the white dot */
+function wmPinN(c,o,sel){var a=wmAge(o),l=wmLev(a);if(!l)return wmPin(c,o.t,sel);var tc={r:'#c5221f',o:'#d56e00',g:'#137333'}[l],n=String(a),fs=n.length>2?8:10.5;
+ return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0 0 30 40"><title>'+a+' يوم من البلاغ</title><path d="M15 1C7.3 1 1.5 6.9 1.5 14.4c0 9.6 11.5 21.4 12.6 23.1.4.6 1.4.6 1.8 0C17 35.8 28.5 24 28.5 14.4 28.5 6.9 22.7 1 15 1z" fill="'+c+'" stroke="rgba(0,0,0,.35)"/>'+(o.t==='hv'?'<rect x="6.6" y="6" width="16.8" height="16.8" rx="3" fill="#fff"/>':'<circle cx="15" cy="14.4" r="9" fill="#fff"/>')+'<text x="15" y="14.6" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+tc+'">'+n+'</text></svg>'}
 function wmBadge(o){var a=wmAge(o),l=wmLev(a);if(!l)return '';return '<span class="wm-age '+l+'" title="'+a+' يوم من البلاغ">'+a+'</span>'}
 function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)&&wmAge(o)>T}).sort(function(a,b){return wmAge(b)-wmAge(a)});
  var all=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)}),nr=all.filter(function(o){return wmAge(o)>7}).length,no=all.filter(function(o){var a=wmAge(o);return a>T&&a<=7}).length,ng=all.filter(function(o){var a=wmAge(o);return a>=0&&a<=T}).length;
@@ -178,8 +181,8 @@ function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(functi
   '<div class="wm-oh"><span style="background:#fce8e6;color:#c5221f">● أكثر من 7 أيام: '+nr+'</span>'+(T<7?'<span style="background:#fef7e0;color:#b06000">● '+(T+1)+'–7 أيام: '+no+'</span>':'')+'<span style="background:#e6f4ea;color:#137333">● جديد: '+ng+'</span></div>'+
   (L.length?'<div class="wm-ml">'+L.map(function(o){var f=o.f,hv=o.t==='hv',a=wmAge(o);return '<button class="wm-oi" data-act="wmoldgo:'+esc(f._id)+'"><span class="wm-ag" style="background:'+C[wmLev(a)]+'">'+a+' يوم</span><div><b>'+esc(o.con)+'</b> · '+(hv?'متوسط':'منخفض')+'<small>'+(hv?'الرئيسية ':'المحطة ')+esc((hv?f.feederNo:f.stationNo)||'لا يوجد')+' · رقم الشغل '+esc(f.taskNo||f.faultNo||'')+' · '+esc(f.date||'')+'</small></div></button>'}).join('')+'</div>':'<div style="padding:8px 0;color:#59616a">ما فيه أعطال متأخرة.</div>'),'old');
  var th=$('#wm_oth');if(th)th.onchange=function(){WM.T=+th.value;try{localStorage.setItem('pgi_old_t',String(WM.T))}catch(e){}WM.sig='';updateMap();wmOldSheet()}}
-function wmPinEl(o,on){var K=WM.K,el=document.createElement('div');el.className='wm-pinw';el.title=String(o.f.taskNo||o.f.faultNo||'');el.innerHTML=wmHalo(o)+wmPin(K.col[o.con],o.t,on)+wmBadge(o);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
-function wmSetOn(id,on){var k=WM.mk&&WM.mk[id];if(!k)return;k.el.innerHTML=wmHalo(k.o)+wmPin(WM.K.col[k.o.con],k.o.t,on)+wmBadge(k.o);k.el.style.zIndex=on?'5':''}
+function wmPinEl(o,on){var K=WM.K,el=document.createElement('div');el.className='wm-pinw';el.title=String(o.f.taskNo||o.f.faultNo||'');el.innerHTML=wmHalo(o)+wmPinN(K.col[o.con],o,on);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
+function wmSetOn(id,on){var k=WM.mk&&WM.mk[id];if(!k)return;k.el.innerHTML=wmHalo(k.o)+wmPinN(WM.K.col[k.o.con],k.o,on);k.el.style.zIndex=on?'5':''}
 function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  if(REFst!=='ok'){if(note)note.textContent='جارٍ تحميل دليل مواقع المحطات…';return}
  var K=wmData();WM.K=K;
