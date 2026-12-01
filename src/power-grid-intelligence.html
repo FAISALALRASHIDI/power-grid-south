@@ -570,6 +570,7 @@ function chParse(text,hv){
   if(val)d[key]=val});
  // free lines: an Arabic description; a bare number is not taken as the task (only «رقم العطل»)
  if(rfNo)d.taskNo=rfNo; /* «رقم العطل …» is our task number (رقم المهمة in Excel) */
+ else{var bn=free.filter(function(ln){return /^\d{8}$/.test(ln)});if(bn.length)d.taskNo=bn[bn.length-1]} /* no «رقم العطل»: an 8-digit number alone on its line is the task (user, 01-12-2026) */
  free.forEach(function(ln){if(/^\d+$/.test(ln))return;if(/https?:\/\/|maps\.|goo\.gl|(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/i.test(ln)){var g2=ln.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);if(g2&&!d.lat){d.lat=g2[1];d.lng=g2[2]}else if(!g2&&!d.mapUrl){var u2=ln.match(/\S*(https?:\/\/|maps\.|goo\.gl)\S*/i);if(u2)d.mapUrl=u2[0]}return} /* a location link is never the action (user, 01-12-2026) */if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
  if(!d.desc)d.desc=prob;else if(prob&&d.desc.indexOf(prob)<0)d.desc=d.desc+' ('+prob+')';
  if(hv&&!d.feederNo&&d.stationNo&&!d.isoPoints){d.feederNo=d.stationNo;d.stationNo=''}
