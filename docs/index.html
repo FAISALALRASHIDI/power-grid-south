@@ -634,7 +634,7 @@ function chParse(text,hv){
   if(val)d[key]=val});
  // free lines: an Arabic description; a bare number is not taken as the task (only «رقم العطل»)
  if(rfNo)d.taskNo=rfNo; /* «رقم العطل …» is our task number (رقم المهمة in Excel) */
- free.forEach(function(ln){if(/^\d+$/.test(ln))return;if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
+ free.forEach(function(ln){if(/^\d+$/.test(ln))return;if(/https?:\/\/|maps\.|goo\.gl|(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/i.test(ln)){var g2=ln.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);if(g2&&!d.lat){d.lat=g2[1];d.lng=g2[2]}else if(!g2&&!d.mapUrl){var u2=ln.match(/\S*(https?:\/\/|maps\.|goo\.gl)\S*/i);if(u2)d.mapUrl=u2[0]}return} /* a location link is never the action (user, 01-12-2026) */if(/[؀-ۿ]/.test(ln)&&!d.desc)d.desc=ln;else if(!/^\d+$/.test(ln))d.actions=d.actions?d.actions+' · '+ln:ln});
  if(!d.desc)d.desc=prob;else if(prob&&d.desc.indexOf(prob)<0)d.desc=d.desc+' ('+prob+')';
  if(hv&&!d.feederNo&&d.stationNo&&!d.isoPoints){d.feederNo=d.stationNo;d.stationNo=''}
  if(!d.actions)d.actions='بلاغ جديد';
@@ -740,7 +740,7 @@ async function chExcel(ek,f){var sv=drvSaved();if(!sv)throw new Error('ملف Ex
  var cells={},put=function(k,v){if(map[k]!=null&&v!=null&&String(v)!=='')cells[map[k]+rg.s.c+1]=String(v)};
  put('taskNo',f.taskNo);put('stationNo',f.stationNo);
  /* subscription 727/09/08 → المنطقه 727 · الكشف 09 · التسلسل 08 (only a single, well-formed number is split) */
- var sp=String(f.subscription||'').trim().match(/^(\d+)\s*[\/\-]\s*(\d+)\s*[\/\-]\s*(\d+)$/);
+ var sp=String(f.subscription||'').trim().match(/^(\d+)\s*[\/\-.\s]\s*(\d+)\s*[\/\-.\s]\s*(\d+)$/);
  if(sp&&map.kashf!=null&&map.seq!=null){put('subscription',sp[1]);put('kashf',sp[2]);put('seq',sp[3])}else put('subscription',f.subscription);put('feederNo',f.feederNo);put('desc',f.desc);put('date',f.date);put('contractor',f.contractor);put('actions',f.actions);put('consultant',f.consultant);
  if(ek==='hv'&&f.isoPoints&&map.iso.length){var ip=String(f.isoPoints).split(/\s*-\s*/);map.iso.forEach(function(ci,j){if(ip[j])cells[ci+rg.s.c+1]=ip[j]})}
  var row=0;for(var q=hi+1;q<aoa.length;q++){if(String(nd(aoa[q][tc]==null?'':aoa[q][tc])).replace(/\s+/g,'')===String(f.taskNo)){row=q+rg.s.r+1;break}}
