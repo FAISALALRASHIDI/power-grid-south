@@ -2,7 +2,7 @@
    Lets signed-in users of the website read the owner's Book.xlsx (and the report chat add rows to it)
    without each employee granting Google Drive access.
    Deploy: Web app · Execute as: Me · Who has access: Anyone. */
-var BOOK_ID = '1WhGNR7MxeNbDCC1c2KCrzps0VoxcVw-e';
+var BOOK_ID = '19Uy75uOzFl-TwKU6p9zFfXMCvdB-tqE8AgLJ4iOwmRQ';
 var PROJECT = 'power-grid-south';
 var API_KEY = 'AIzaSyDHSESZ6il8zrKu2HpQSEuz5AgxKDwLTFM';
 var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
