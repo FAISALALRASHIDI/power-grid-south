@@ -357,6 +357,10 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .ch-card textarea{min-height:52px;resize:vertical}
 .ch-card .req input{border-color:rgba(255,85,96,.6)}
 .ch-note{font-size:12.5px;color:var(--muted);margin-top:4px}
+.ch-near{margin-top:8px;padding:8px 10px;border:1px dashed var(--line2);border-radius:10px;font-size:12.5px;color:var(--muted)}
+.ch-near b{color:var(--fg);font-weight:600}.ch-near .rw{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ch-near button{font:inherit;font-size:13px;color:var(--fg);background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:5px 10px;cursor:pointer;text-align:start}
+.ch-near button small{display:block;font-size:11px;color:var(--muted)}.ch-near button.on{border-color:var(--accent,#1a73e8);color:var(--accent,#1a73e8)}
 .ch-note.w{color:var(--yellow)}.ch-note.bad{color:var(--red)}.ch-note.ok{color:var(--green)}
 .ch-in{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel2)}
 .ch-in textarea{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--fg);background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;min-height:46px;max-height:40vh;resize:none;line-height:1.5}
@@ -665,7 +669,7 @@ function chConsult(m){var d=m.d,f={district:d.district,stationNo:d.stationNo,fee
  return res}
 async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.d,hv=m.t==='hv',key=[d.stationNo,d.feederNo,d.isoPoints].join('|');
  if(m.areaKey===key&&m.area)return;m.areaKey=key;
- var c=chCoords(d,hv);
+ var c=chCoords(d,hv);m.p=c?c.p:null;
  if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
  m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
  var name=await chOfficial(c.p),how='حدود الأحياء الرسمية';if(!name){name=await chGeo(c.p);how='OpenStreetMap'}if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
@@ -674,6 +678,14 @@ async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.
  var res=chConsult(m);
  m.area=name?{text:'الحي «'+name+'» من '+c.src+' ('+how+')'+(res.consultant?' ← الاستشاري '+res.consultant+(res.zone?' (نطاق '+res.zone.name+')':''):' — الحي غير موجود في جدول الاستشاريين، اختر الاستشاري يدوياً'),bad:!res.consultant}:{text:'ما قدرت أحدد الحي من '+c.src+'، اكتبه يدوياً.',bad:1};
  if(view==='chat')renderChat()}
+/* optional hint (user, 02-12-2026): contractors with open faults closest to the new report's location */
+function chNear(m){if(!m.p)return [];var best={};
+ ['lv','hv'].forEach(function(ek){(S[ek]||[]).forEach(function(f){if(!isOpen(f)||!f.contractor||String(f.taskNo||f.faultNo)===String(m.d.taskNo))return;
+  var c=chCoords({stationNo:f.stationNo||'',feederNo:f.feederNo||'',isoPoints:f.isoPoints||''},ek==='hv');if(!c)return;
+  var dy=(c.p[0]-m.p[0])*111,dx=(c.p[1]-m.p[1])*101,km=Math.sqrt(dx*dx+dy*dy),k=norm(f.contractor);
+  if(km<=15&&(!best[k]||km<best[k].km))best[k]={name:f.contractor,km:km,at:ek==='hv'?('الرئيسي '+(f.feederNo||'')):('المحطة '+(f.stationNo||'')),n:0}})});
+ ['lv','hv'].forEach(function(ek){(S[ek]||[]).forEach(function(f){var b=f.contractor&&best[norm(f.contractor)];if(b&&isOpen(f))b.n++})});
+ return Object.keys(best).map(function(k){return best[k]}).sort(function(a,b){return a.km-b.km}).slice(0,3)}
 function chCheck(m){var d=m.d,hv=m.t==='hv',n=[];
  if(!d.taskNo)n.push(['bad','رقم المهمة مطلوب، هو اللي يربط العطل بملف Excel.']);
  if(!hv&&!d.stationNo)n.push(['bad','رقم المحطة مطلوب للمنخفض.']);
@@ -693,6 +705,7 @@ function chCard(m,i){var hv=m.t==='hv',ck=chCheck(m),dis=m.done?' disabled':'';
   if(f[3])return '<label class="full'+req+'"><span>'+f[1]+'</span><textarea data-chf="'+i+'|'+f[0]+'"'+dis+'>'+esc(v)+'</textarea></label>';
   return '<label class="'+req+'"><span>'+f[1]+'</span><input data-chf="'+i+'|'+f[0]+'" value="'+esc(v)+'"'+(/No|isoPoints|subscription/.test(f[0])?' dir="ltr"':'')+dis+'></label>'}).join('')+'</div>'+
   (m.area?'<div class="ch-note ch-area'+(m.area.bad?' w':'')+'">📍 '+esc(m.area.text)+'</div>':'')+
+  (function(){if(m.done)return '';var L=chNear(m);if(!L.length)return '';return '<div class="ch-near">🚚 <b>مقاولين قريبين من الموقع</b> (اقتراح اختياري):<div class="rw">'+L.map(function(x){return '<button type="button" class="'+(norm(m.d.contractor||'')===norm(x.name)?'on':'')+'" data-act="chpick:'+i+'|'+esc(x.name)+'">'+esc(x.name)+' · '+(x.km<1?Math.round(x.km*1000)+' م':x.km.toFixed(1)+' كم')+'<small>عطل له عند '+esc(x.at)+' · '+x.n+' مفتوح</small></button>'}).join('')+'</div></div>'})()+
   (m.done?'<div class="ch-note ok">✓ '+esc(m.done)+'</div>'+(m.id?'<div class="ft" style="margin:6px 0 0"><button class="btn sm" data-open="'+m.t+'|'+esc(m.id)+'">فتح السجل</button></div>':''):
   ck.notes.map(function(x){return '<div class="ch-note '+x[0]+'">'+esc(x[1])+'</div>'}).join('')+
   '<div class="ft" style="margin:8px 0 0"><button class="btn pri" data-act="chsave:'+i+'"'+(ck.ok?'':' disabled')+'>'+ic('plus')+(ck.ex?'تحديث العطل':'تسجيل العطل')+'</button><button class="btn" data-act="chdrop:'+i+'">إلغاء</button></div>'+(m.err?'<div class="ch-note bad">'+esc(m.err)+'</div>':''))}
@@ -2407,6 +2420,7 @@ document.addEventListener('click',function(ev){
  else if(a.indexOf('chtyp:')===0){CH.typ=a.slice(6);renderChat()}
  else if(a==='chsend')chSend();
  else if(a.indexOf('chsave:')===0)chSave(+a.slice(7));
+ else if(a.indexOf('chpick:')===0){var cp=a.slice(7).split('|'),cm=CH.msgs[+cp[0]];if(cm&&!cm.done){var cn=cp.slice(1).join('|'),rc=S.contractors.filter(function(c){return norm(c.name)===norm(cn)})[0];cm.d.contractor=rc?rc.name:cn;renderChat()}}
  else if(a.indexOf('chdrop:')===0){CH.msgs.splice(+a.slice(7)-1,2);renderChat()}
  else if(a==='donelist'){LS.lv.status='تمت المعالجة';go('lv')}
  else if(a==='sync')openSync();
