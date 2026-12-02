@@ -951,7 +951,7 @@ function openDetail(ek,id){
    kv('التاريخ','<span class="mono">'+esc(r.date)+'</span>')+kv('بداية العطل','<span class="mono">'+esc(r.startTime)+'</span>')+(e.hv?'':kv('نهاية العطل','<span class="mono">'+esc(r.endTime)+'</span>'))+
    (e.hv?kv('وقت الفصل','<span class="mono">'+esc((r.cutTime||'').replace('T',' '))+'</span>')+kv('وقت إعادة التغذية','<span class="mono">'+esc((r.restoreTime||'').replace('T',' '))+'</span>')+kv('وقت الإصلاح','<span class="mono">'+esc((r.repairTime||'').replace('T',' '))+'</span>'):'')+
    (du!=null?kv('مدة العطل',fmtDur(du)):'')+kv('نوع العطل',(function(){var tp=typeByName(r.type);return tp?'<button class="chip" data-open="types|'+esc(tp.id)+'">'+esc(r.type)+'</button>':esc(r.type)})())+kv('سبب العطل',esc(r.cause))+kv('المقاول',esc(r.contractor))+kv('الفريق / الفني',esc(r.team))+
-   kv('الاستشاري المسؤول',consBadge(r.consultantStatus,r.consultant))+kv('وصف العطل',esc(r.desc),1)+kv('الإجراءات المسجلة',esc(r.actions),1)+kv('ملاحظات',esc(r.notes),1)+'</div>'+consBoxFault(r);
+   kv('الاستشاري المسؤول',consBadge(r.consultantStatus,r.consultant))+kv('وصف العطل',esc(r.desc),1)+kv('الإجراءات المسجلة',esc(r.actions),1)+(r.materials?kv('المواد المستخدمة',esc(r.materials),1):'')+kv('ملاحظات',esc(r.notes),1)+'</div>'+consBoxFault(r);
  }
  b+='<div class="ft" id="dft">'+(canWrite&&e.fault?'<button class="btn" data-act="reassign:'+ek+'|'+esc(id)+'">إعادة تحديد الاستشاري</button>':'')+(canWrite&&e.fault&&!DONE[r.status]?'<button class="btn pri" data-act="lockask:'+ek+'|'+esc(id)+'">🔐 إقفال العطل</button>':'')+(canWrite?'<button class="btn" data-act="edit:'+ek+'|'+esc(id)+'">'+ic('edit',15)+'تعديل</button>':'')+(canWrite?'<button class="btn dng" data-act="del:'+ek+'|'+esc(id)+'">'+ic('trash',15)+'حذف</button>':'')+'<span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div>';
  openModal('<header><div><h1>'+title+'</h1><p>'+sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+b);
@@ -1222,15 +1222,17 @@ function zonesBar(){
 /* «إقفال العطل» (user, 02-12-2026): the row moves in Excel to «مقفلة المنخفض/المتوسط» (relay), then the fault becomes «تمت المعالجة» */
 async function lockFault(ek,id){
  var r=find(ek,id),e=E[ek];if(!r||!db||!canWrite)return;
+ var mi=$('#lk_mat'),mat=mi?String(mi.value||'').replace(/\s+/g,' ').trim():'',note=mat?'المواد: '+mat:'';
  var ft=$('#dft');if(ft)ft.innerHTML='<div class="cnt">جارٍ الإقفال…</div>';
  var xl='';
  if(typeof window.pgiExcelClose==='function'&&r.taskNo){
   try{var B=await chBook(ek,0);
-   var res=await window.pgiExcelClose({sheet:B.nm,headerRow:B.hi+B.rg.s.r+1,taskCol:B.tc+B.rg.s.c+1,task:String(r.taskNo),closedSheet:ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض'});
+   var res=await window.pgiExcelClose({sheet:B.nm,headerRow:B.hi+B.rg.s.r+1,taskCol:B.tc+B.rg.s.c+1,task:String(r.taskNo),closedSheet:ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض',note:note,noteCol:note&&B.map.actions!=null?B.map.actions+B.rg.s.c+1:0});
    xl=res&&res.notFound?' · ما لقيت صفه في Excel':' · انتقل في Excel إلى «'+(ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»'}
   catch(x){toast('تعذّر الإقفال في Excel: '+((x&&x.message)||'')+' — ما تغيّر شي',1);openDetail(ek,id);return}}
  try{
-  await db.doc(e.coll+'/'+id).update({status:'تمت المعالجة',closedAt:now(),closedBy:uid||'',closedReason:'إقفال العطل من البرنامج',updatedAt:now(),updatedBy:uid||''});
+  var up={status:'تمت المعالجة',closedAt:now(),closedBy:uid||'',closedReason:'إقفال العطل من البرنامج',updatedAt:now(),updatedBy:uid||''};if(mat){up.materials=mat;up.actions=r.actions?r.actions+' · '+note:note}
+  await db.doc(e.coll+'/'+id).update(up);
   logOp('تعديل',e,'إقفال العطل · رقم '+(r.taskNo||r.faultNo||''));
   toast('🔐 تم إقفال العطل'+xl);closeModal();schedule();
  }catch(x){toast('تعذّر تحديث حالة العطل'+xl,1)}
@@ -2216,7 +2218,7 @@ document.addEventListener('click',function(ev){
  else if(a==='bk-apply')doApply();
  else if(a.indexOf('bk-dl:')===0){(async function(){try{var tx=await bkFetch(a.slice(6));await saveFile(tx,'pgi-backup-'+fileStamp()+'.json')}catch(e){toast('تعذّر التنزيل: '+((e&&e.message)||''),1)}})()}
  else if(a.indexOf('bk-use:')===0){(async function(){try{var tx=await bkFetch(a.slice(7));startRestore(tx,'من سجل النسخ')}catch(e){toast('تعذّر جلب النسخة',1)}})()}
- else if(a.indexOf('lockask:')===0){var lq=a.slice(8).split('|'),lr=find(lq[0],lq.slice(1).join('|'));var ft=$('#dft');if(ft&&lr)ft.innerHTML='<div style="flex:1 1 100%;font-size:14px;margin-bottom:6px">إقفال العطل رقم <b class="mono">'+esc(lr.taskNo||lr.faultNo||'')+'</b>؟ ينتقل صفه في Excel إلى ورقة «'+(lq[0]==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»، ويصير في البرنامج ضمن الأعطال المنتهية.</div><button class="btn pri" data-act="lockgo:'+esc(a.slice(8))+'">🔐 تأكيد الإقفال</button><span class="sp"></span><button class="btn" data-act="lockno:'+esc(a.slice(8))+'">رجوع</button>'}
+ else if(a.indexOf('lockask:')===0){var lq=a.slice(8).split('|'),lr=find(lq[0],lq.slice(1).join('|'));var ft=$('#dft');if(ft&&lr)ft.innerHTML='<div style="flex:1 1 100%;font-size:14px;margin-bottom:6px">إقفال العطل رقم <b class="mono">'+esc(lr.taskNo||lr.faultNo||'')+'</b>؟ ينتقل صفه في Excel إلى ورقة «'+(lq[0]==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»، ويصير في البرنامج ضمن الأعطال المنتهية.</div><label style="flex:1 1 100%;display:block;margin-bottom:8px"><span style="display:block;font-size:13px;color:var(--mut,#667);margin-bottom:4px">المواد المستخدمة (اختياري)</span><textarea id="lk_mat" rows="2" style="width:100%;box-sizing:border-box" placeholder="مثال: كيبل 4×95 – 10 متر"></textarea></label><button class="btn pri" data-act="lockgo:'+esc(a.slice(8))+'">🔐 تأكيد الإقفال</button><span class="sp"></span><button class="btn" data-act="lockno:'+esc(a.slice(8))+'">رجوع</button>'}
  else if(a.indexOf('lockno:')===0){var ln_=a.slice(7).split('|');openDetail(ln_[0],ln_.slice(1).join('|'))}
  else if(a.indexOf('lockgo:')===0){var lg=a.slice(7).split('|');lockFault(lg[0],lg.slice(1).join('|'))}
  else if(a.indexOf('reassign:')===0){var rq=a.slice(9).split('|');reassign(rq[0],rq.slice(1).join('|'))}
