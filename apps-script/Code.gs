@@ -106,9 +106,8 @@ function closeRow(file, c, uid) {
       for (var i = 0; i < col.length; i++) if (String(col[i][0]).replace(/\s+/g, '') === task) { row = hr + 1 + i; break; }
     }
     if (!row) return { ok: true, notFound: true };
-    if (c.note && c.noteCol) { // optional «المواد» typed at closing → appended to الملاحظات before the move
-      var nc = sh.getRange(row, c.noteCol), nv = String(nc.getDisplayValue() || '').trim();
-      nc.setValue(nv ? nv + ' · ' + c.note : String(c.note));
+    if (c.note && c.noteCol) { // optional «المواد» typed at closing replaces الملاحظات (user, 02-12-2026); empty = keep as is
+      sh.getRange(row, c.noteCol).setValue(String(c.note));
     }
     var dst = ss.getSheetByName(c.closedSheet);
     if (!dst) {
