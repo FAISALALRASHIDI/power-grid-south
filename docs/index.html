@@ -1286,7 +1286,7 @@ function zonesBar(){
 /* «إقفال العطل» (user, 02-12-2026): the row moves in Excel to «مقفلة المنخفض/المتوسط» (relay), then the fault becomes «تمت المعالجة» */
 async function lockFault(ek,id){
  var r=find(ek,id),e=E[ek];if(!r||!db||!canWrite)return;
- var mi=$('#lk_mat'),mat=mi?String(mi.value||'').replace(/\s+/g,' ').trim():'',note=mat?'المواد: '+mat:'';
+ var mi=$('#lk_mat'),mat=mi?String(mi.value||'').replace(/\s+/g,' ').trim():'',note=mat;
  var ft=$('#dft');if(ft)ft.innerHTML='<div class="cnt">جارٍ الإقفال…</div>';
  var xl='';
  if(typeof window.pgiExcelClose==='function'&&r.taskNo){
@@ -1295,7 +1295,7 @@ async function lockFault(ek,id){
    xl=res&&res.notFound?' · ما لقيت صفه في Excel':' · انتقل في Excel إلى «'+(ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»'}
   catch(x){toast('تعذّر الإقفال في Excel: '+((x&&x.message)||'')+' — ما تغيّر شي',1);openDetail(ek,id);return}}
  try{
-  var up={status:'تمت المعالجة',closedAt:now(),closedBy:uid||'',closedReason:'إقفال العطل من البرنامج',updatedAt:now(),updatedBy:uid||''};if(mat){up.materials=mat;up.actions=r.actions?r.actions+' · '+note:note}
+  var up={status:'تمت المعالجة',closedAt:now(),closedBy:uid||'',closedReason:'إقفال العطل من البرنامج',updatedAt:now(),updatedBy:uid||''};if(mat){up.materials=mat;up.actions=mat} /* typed materials replace the notes; empty keeps them (user, 02-12-2026) */
   await db.doc(e.coll+'/'+id).update(up);
   logOp('تعديل',e,'إقفال العطل · رقم '+(r.taskNo||r.faultNo||''));
   toast('🔐 تم إقفال العطل'+xl);closeModal();schedule();
