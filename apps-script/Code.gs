@@ -33,6 +33,10 @@ function doPost(e) {
       if (!(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
       return out(writeRow(file, body.write || {}, uid));
     }
+    if (body.op === 'close') {
+      if (!(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
+      return out(closeRow(file, body.close || {}, uid));
+    }
     var blob;
     if (file.getMimeType() === MimeType.GOOGLE_SHEETS) {
       blob = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + BOOK_ID + '/export?mimeType=' + encodeURIComponent(XLSX), {
@@ -82,6 +86,44 @@ function writeRow(file, w, uid) {
     return { ok: true, row: row, by: uid };
   } finally {
     if (tmpId) try { DriveApp.getFileById(tmpId).setTrashed(true); } catch (e) {}
+    lock.releaseLock();
+  }
+}
+
+// «إقفال العطل»: move the fault's row from its sheet (المنخفض / المتوسط) to the closed sheet (مقفلة المنخفض / مقفلة المتوسط),
+// created on first use with the same header plus «تاريخ الإقفال». Google Sheets only. One writer at a time.
+function closeRow(file, c, uid) {
+  if (!c.sheet || !c.task || !c.taskCol || !c.closedSheet) return { error: 'bad_request' };
+  if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) return { error: 'needs_sheet', message: 'الإقفال يحتاج ملف Google Sheet' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { error: 'busy', message: 'الملف مشغول، حاول بعد لحظات' };
+  try {
+    var ss = SpreadsheetApp.openById(BOOK_ID), sh = ss.getSheetByName(c.sheet);
+    if (!sh) return { error: 'no_sheet', message: c.sheet };
+    var hr = Math.max(1, c.headerRow || 1), last = sh.getLastRow(), lastCol = sh.getLastColumn(), row = 0, task = String(c.task).replace(/\s+/g, '');
+    if (last > hr) {
+      var col = sh.getRange(hr + 1, c.taskCol, last - hr, 1).getDisplayValues();
+      for (var i = 0; i < col.length; i++) if (String(col[i][0]).replace(/\s+/g, '') === task) { row = hr + 1 + i; break; }
+    }
+    if (!row) return { ok: true, notFound: true };
+    var dst = ss.getSheetByName(c.closedSheet);
+    if (!dst) {
+      dst = ss.insertSheet(c.closedSheet, ss.getNumSheets());
+      dst.setRightToLeft(true);
+      sh.getRange(hr, 1, 1, lastCol).copyTo(dst.getRange(1, 1));
+      dst.getRange(1, lastCol + 1).setValue('تاريخ الإقفال');
+      sh.getRange(hr, lastCol).copyTo(dst.getRange(1, lastCol + 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      dst.setFrozenRows(1);
+    }
+    var dCol = 0, hd = dst.getRange(1, 1, 1, dst.getLastColumn()).getDisplayValues()[0];
+    for (var j = 0; j < hd.length; j++) if (String(hd[j]).trim() === 'تاريخ الإقفال') { dCol = j + 1; break; }
+    var dRow = dst.getLastRow() + 1;
+    sh.getRange(row, 1, 1, lastCol).copyTo(dst.getRange(dRow, 1));
+    if (dCol) dst.getRange(dRow, dCol).setValue(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd HH:mm'));
+    sh.deleteRow(row);
+    SpreadsheetApp.flush();
+    return { ok: true, from: row, to: dRow, by: uid };
+  } finally {
     lock.releaseLock();
   }
 }

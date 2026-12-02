@@ -665,15 +665,18 @@ function chSend(){if(!canWrite)return;var t=$('#ch_in'),v=(t?t.value:CH.draft).t
  else CH.msgs.push({who:'bot',card:1,t:CH.typ,d:d});
  CH.draft='';CH.focus=true;renderChat();var li=CH.msgs.length-1;if(CH.msgs[li].card)chArea(li)}
 /* write the registered fault into the linked Excel file (website only: window.pgiExcelWrite is provided by the site) */
-async function chExcel(ek,f){var sv=drvSaved();if(!sv)throw new Error('ملف Excel غير مربوط');
+/* read the linked Book and find the fault sheet (المنخفض / المتوسط, never the closed sheets), its header row and task column */
+async function chBook(ek,need){var sv=drvSaved();if(!sv&&need)throw new Error('ملف Excel غير مربوط');
  var m=await claude.use('mcp');if(!m)throw new Error('الاتصال غير متاح');
- var r=await m.callTool(DRVS,'download_file_content',{fileId:sv.id,exportMimeType:DRVX},{cache:false}),p=drvPl(r),b64=p&&(p.content||p.data);
+ var r=await m.callTool(DRVS,'download_file_content',{fileId:sv?sv.id:'',exportMimeType:DRVX},{cache:false}),p=drvPl(r),b64=p&&(p.content||p.data);
  if(!b64||typeof b64!=='string')throw new Error('لم يصل محتوى الملف');
- var X=await loadXlsx(),wb=X.read(b64,{type:'base64',cellDates:true}),re=ek==='hv'?/متوسط|عالي/:/منخفض/,nm=wb.SheetNames.filter(function(n){return re.test(n)})[0];
+ var X=await loadXlsx(),wb=X.read(b64,{type:'base64',cellDates:true}),re=ek==='hv'?/متوسط|عالي/:/منخفض/,nm=wb.SheetNames.filter(function(n){return re.test(n)&&!/مقفل/.test(n)})[0];
  if(!nm)throw new Error('لم أجد ورقة '+(ek==='hv'?'«المتوسط»':'«المنخفض»'));
  var ws=wb.Sheets[nm],rg=X.utils.decode_range(ws['!ref']||'A1'),aoa=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),hi=0;
  for(var i=0;i<Math.min(aoa.length,10);i++){var mm=impMap(aoa[i]||[]);if(mm.stationNo!=null||mm.taskNo!=null){hi=i;break}}
  var map=impMap(aoa[hi]||[]),tc=map.taskNo!=null?map.taskNo:map.faultNo;if(tc==null)throw new Error('لم أجد عمود «رقم المهمة» في الورقة');
+ return {X:X,nm:nm,rg:rg,aoa:aoa,hi:hi,map:map,tc:tc}}
+async function chExcel(ek,f){var B=await chBook(ek,1),X=B.X,nm=B.nm,rg=B.rg,aoa=B.aoa,hi=B.hi,map=B.map,tc=B.tc;
  var cells={},put=function(k,v){if(map[k]!=null&&v!=null&&String(v)!=='')cells[map[k]+rg.s.c+1]=String(v)};
  put('taskNo',f.taskNo);put('stationNo',f.stationNo);
  /* subscription 727/09/08 → المنطقه 727 · الكشف 09 · التسلسل 08 (only a single, well-formed number is split) */
@@ -950,7 +953,7 @@ function openDetail(ek,id){
    (du!=null?kv('مدة العطل',fmtDur(du)):'')+kv('نوع العطل',(function(){var tp=typeByName(r.type);return tp?'<button class="chip" data-open="types|'+esc(tp.id)+'">'+esc(r.type)+'</button>':esc(r.type)})())+kv('سبب العطل',esc(r.cause))+kv('المقاول',esc(r.contractor))+kv('الفريق / الفني',esc(r.team))+
    kv('الاستشاري المسؤول',consBadge(r.consultantStatus,r.consultant))+kv('وصف العطل',esc(r.desc),1)+kv('الإجراءات المسجلة',esc(r.actions),1)+kv('ملاحظات',esc(r.notes),1)+'</div>'+consBoxFault(r);
  }
- b+='<div class="ft" id="dft">'+(canWrite&&e.fault?'<button class="btn" data-act="reassign:'+ek+'|'+esc(id)+'">إعادة تحديد الاستشاري</button>':'')+(canWrite?'<button class="btn" data-act="edit:'+ek+'|'+esc(id)+'">'+ic('edit',15)+'تعديل</button>':'')+(canWrite?'<button class="btn dng" data-act="del:'+ek+'|'+esc(id)+'">'+ic('trash',15)+'حذف</button>':'')+'<span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div>';
+ b+='<div class="ft" id="dft">'+(canWrite&&e.fault?'<button class="btn" data-act="reassign:'+ek+'|'+esc(id)+'">إعادة تحديد الاستشاري</button>':'')+(canWrite&&e.fault&&!DONE[r.status]?'<button class="btn pri" data-act="lockask:'+ek+'|'+esc(id)+'">🔐 إقفال العطل</button>':'')+(canWrite?'<button class="btn" data-act="edit:'+ek+'|'+esc(id)+'">'+ic('edit',15)+'تعديل</button>':'')+(canWrite?'<button class="btn dng" data-act="del:'+ek+'|'+esc(id)+'">'+ic('trash',15)+'حذف</button>':'')+'<span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div>';
  openModal('<header><div><h1>'+title+'</h1><p>'+sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+b);
 }
 
@@ -1215,6 +1218,22 @@ function zonesBar(){
  return '<div class="box"><div class="chips" style="margin-bottom:8px">'+(Object.keys(by).length?Object.keys(by).map(function(c){return '<span class="b blue">'+esc(c)+' · '+by[c]+' منطقة</span>'}).join(''):'<span class="b mute">لا توجد نطاقات مسجلة</span>')+'</div>'+
   '<div class="cnt" style="margin:0 0 8px">يطابق النظام الحي أو المنطقة في البلاغ مع هذا الجدول بعد توحيد الإملاء. التطابق الجزئي لا يُعتمد تلقائياً، والتعارض أو الاسم غير المسجل يمنع تحديد الاستشاري.</div>'+
   (canWrite&&db&&pend?'<button class="btn" data-act="zapply" id="zapply">'+ic('rep',15)+'تحديد الاستشاري للأعطال غير المحددة ('+pend+')</button>':'')+'</div>';
+}
+/* «إقفال العطل» (user, 02-12-2026): the row moves in Excel to «مقفلة المنخفض/المتوسط» (relay), then the fault becomes «تمت المعالجة» */
+async function lockFault(ek,id){
+ var r=find(ek,id),e=E[ek];if(!r||!db||!canWrite)return;
+ var ft=$('#dft');if(ft)ft.innerHTML='<div class="cnt">جارٍ الإقفال…</div>';
+ var xl='';
+ if(typeof window.pgiExcelClose==='function'&&r.taskNo){
+  try{var B=await chBook(ek,0);
+   var res=await window.pgiExcelClose({sheet:B.nm,headerRow:B.hi+B.rg.s.r+1,taskCol:B.tc+B.rg.s.c+1,task:String(r.taskNo),closedSheet:ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض'});
+   xl=res&&res.notFound?' · ما لقيت صفه في Excel':' · انتقل في Excel إلى «'+(ek==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»'}
+  catch(x){toast('تعذّر الإقفال في Excel: '+((x&&x.message)||'')+' — ما تغيّر شي',1);openDetail(ek,id);return}}
+ try{
+  await db.doc(e.coll+'/'+id).update({status:'تمت المعالجة',closedAt:now(),closedBy:uid||'',closedReason:'إقفال العطل من البرنامج',updatedAt:now(),updatedBy:uid||''});
+  logOp('تعديل',e,'إقفال العطل · رقم '+(r.taskNo||r.faultNo||''));
+  toast('🔐 تم إقفال العطل'+xl);closeModal();schedule();
+ }catch(x){toast('تعذّر تحديث حالة العطل'+xl,1)}
 }
 async function reassign(ek,id){
  var r=find(ek,id),e=E[ek];if(!r||!db)return;
@@ -1881,7 +1900,7 @@ function openImport(ek){
  $('#im_f').addEventListener('change',async function(){
   var f=this.files[0];if(!f)return;var out=$('#im_out');out.innerHTML='<div class="cnt">جارٍ قراءة الملف…</div>';
   try{var X=await loadXlsx(),buf=await f.arrayBuffer(),wb=X.read(buf,{type:'array',cellDates:true}),
-   nm=wb.SheetNames.filter(function(n){return ek==='hv'?/متوسط|عالي/.test(n):/منخفض/.test(n)})[0]||wb.SheetNames[0],ws=wb.Sheets[nm];
+   nm=wb.SheetNames.filter(function(n){return !/مقفل/.test(n)&&(ek==='hv'?/متوسط|عالي/.test(n):/منخفض/.test(n))})[0]||wb.SheetNames[0],ws=wb.Sheets[nm];
    renderImpPlan(ek,planImport(ek,X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})));
    out.insertAdjacentHTML('afterbegin','<div class="cnt">الورقة المقروءة: «'+esc(nm)+'»</div>')}
   catch(x){out.innerHTML='<div class="box bad">تعذّرت قراءة الملف: '+esc((x&&x.message)||'')+'</div>'}
@@ -1962,7 +1981,7 @@ function openSync(){
  });
 }
 function planSync(sheets){
- var pick=function(re){return sheets.filter(function(s){return re.test(s.name)})[0]};
+ var pick=function(re){return sheets.filter(function(s){return re.test(s.name)&&!/مقفل/.test(s.name)})[0]};
  var sl=pick(/منخفض/),sh=pick(/متوسط|عالي/),P={};
  [['lv',sl],['hv',sh]].forEach(function(x){var ek=x[0],sh_=x[1];
   if(!sh_){P[ek]={plan:{err:'لم أجد ورقة '+(ek==='hv'?'«المتوسط»':'«المنخفض»')+' في الملف',items:[]},close:[]};return}
@@ -2197,6 +2216,9 @@ document.addEventListener('click',function(ev){
  else if(a==='bk-apply')doApply();
  else if(a.indexOf('bk-dl:')===0){(async function(){try{var tx=await bkFetch(a.slice(6));await saveFile(tx,'pgi-backup-'+fileStamp()+'.json')}catch(e){toast('تعذّر التنزيل: '+((e&&e.message)||''),1)}})()}
  else if(a.indexOf('bk-use:')===0){(async function(){try{var tx=await bkFetch(a.slice(7));startRestore(tx,'من سجل النسخ')}catch(e){toast('تعذّر جلب النسخة',1)}})()}
+ else if(a.indexOf('lockask:')===0){var lq=a.slice(8).split('|'),lr=find(lq[0],lq.slice(1).join('|'));var ft=$('#dft');if(ft&&lr)ft.innerHTML='<div style="flex:1 1 100%;font-size:14px;margin-bottom:6px">إقفال العطل رقم <b class="mono">'+esc(lr.taskNo||lr.faultNo||'')+'</b>؟ ينتقل صفه في Excel إلى ورقة «'+(lq[0]==='hv'?'مقفلة المتوسط':'مقفلة المنخفض')+'»، ويصير في البرنامج ضمن الأعطال المنتهية.</div><button class="btn pri" data-act="lockgo:'+esc(a.slice(8))+'">🔐 تأكيد الإقفال</button><span class="sp"></span><button class="btn" data-act="lockno:'+esc(a.slice(8))+'">رجوع</button>'}
+ else if(a.indexOf('lockno:')===0){var ln_=a.slice(7).split('|');openDetail(ln_[0],ln_.slice(1).join('|'))}
+ else if(a.indexOf('lockgo:')===0){var lg=a.slice(7).split('|');lockFault(lg[0],lg.slice(1).join('|'))}
  else if(a.indexOf('reassign:')===0){var rq=a.slice(9).split('|');reassign(rq[0],rq.slice(1).join('|'))}
  else if(a==='zapply')applyAll();
  else if(a==='newtype')openTypeForm();
