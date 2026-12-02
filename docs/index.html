@@ -513,6 +513,7 @@ var feederFaults=function(fd){return (M.byF[fd.no]||[]).filter(function(f){retur
 var contractorFaults=function(c){return M.byC[norm(c.name)]||[]};
 function kfKey(fd,iso){return 'F:'+fd+(iso?'|'+nd(iso).split(/[^0-9]+/).filter(Boolean).sort().join('-'):'')}
 var isOpen=function(f){return !DONE[f.status]};
+var canEk=function(ek){return canWrite&&(ek!=='contractors'||isAdmin)}; /* contractors: admin only (user, 02-12-2026) */
 var hasGps=function(r){return typeof r.lat==='number'&&typeof r.lng==='number'&&isFinite(r.lat)&&isFinite(r.lng)};
 function mapUrl(r){
  if(r.mapUrl&&/^https?:\/\//i.test(r.mapUrl))return r.mapUrl;
@@ -909,7 +910,7 @@ function opt(list,sel,ph){return '<option value="">'+ph+'</option>'+list.map(fun
 function viewList(ek){
  var e=E[ek],s=LS[ek];
  listSig=regions().join('|')+'#'+uniq(S.contractors.map(function(c){return c.name})).join('|');
- var h='<div class="ph"><div><h1>'+e.t+'</h1><p id="sub"></p></div>'+'<div class="ft">'+(e.fault?'<button class="btn" data-act="report:'+ek+'">'+ic('rep')+'تقرير</button>':'')+(e.fault?'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button>':'')+(canWrite?'<button class="btn pri" data-act="new:'+ek+'">'+ic('plus')+'إضافة '+e.one+'</button>':'')+'</div></div>';
+ var h='<div class="ph"><div><h1>'+e.t+'</h1><p id="sub"></p></div>'+'<div class="ft">'+(e.fault?'<button class="btn" data-act="report:'+ek+'">'+ic('rep')+'تقرير</button>':'')+(e.fault?'<button class="btn" data-act="qsync" title="يقرأ ملف Excel المربوط ويحدّث البرنامج">'+ic('ext')+'تحديث</button><button class="btn" data-act="sync" title="اختيار ملف التحديث أو رفع ملف">ملف التحديث</button>':'')+(canEk(ek)?'<button class="btn pri" data-act="new:'+ek+'">'+ic('plus')+'إضافة '+e.one+'</button>':'')+'</div></div>';
  if(ek==='zones')h+=zonesBar();
  if(ek==='stations')h+=refPanel();
  h+='<div class="tb"><input type="search" id="q" placeholder="بحث في '+e.t+'…" value="'+esc(s.q)+'" aria-label="بحث"><select id="fr">'+(ek==='zones'?opt(consList(false),s.region,'كل الاستشاريين'):(e.fault?opt(zoneNames().concat(['غير محدد']),s.region,'كل الأحياء'):opt(regions(),s.region,'كل المناطق')))+'</select>';
@@ -1030,7 +1031,7 @@ function openDetail(ek,id){
    (du!=null?kv('مدة العطل',fmtDur(du)):'')+kv('نوع العطل',(function(){var tp=typeByName(r.type);return tp?'<button class="chip" data-open="types|'+esc(tp.id)+'">'+esc(r.type)+'</button>':esc(r.type)})())+kv('سبب العطل',esc(r.cause))+kv('المقاول',esc(r.contractor))+kv('الفريق / الفني',esc(r.team))+
    kv('الاستشاري المسؤول',consBadge(r.consultantStatus,r.consultant))+kv('وصف العطل',esc(r.desc),1)+kv('الإجراءات المسجلة',esc(r.actions),1)+(r.materials?kv('المواد المستخدمة',esc(r.materials),1):'')+kv('ملاحظات',esc(r.notes),1)+'</div>'+consBoxFault(r);
  }
- b+='<div class="ft" id="dft">'+(canWrite&&e.fault?'<button class="btn" data-act="reassign:'+ek+'|'+esc(id)+'">إعادة تحديد الاستشاري</button>':'')+(canWrite&&e.fault&&!DONE[r.status]?'<button class="btn pri" data-act="lockask:'+ek+'|'+esc(id)+'">🔐 إقفال العطل</button>':'')+(canWrite?'<button class="btn" data-act="edit:'+ek+'|'+esc(id)+'">'+ic('edit',15)+'تعديل</button>':'')+(canWrite?'<button class="btn dng" data-act="del:'+ek+'|'+esc(id)+'">'+ic('trash',15)+'حذف</button>':'')+'<span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div>';
+ b+='<div class="ft" id="dft">'+(canWrite&&e.fault?'<button class="btn" data-act="reassign:'+ek+'|'+esc(id)+'">إعادة تحديد الاستشاري</button>':'')+(canWrite&&e.fault&&!DONE[r.status]?'<button class="btn pri" data-act="lockask:'+ek+'|'+esc(id)+'">🔐 إقفال العطل</button>':'')+(canEk(ek)?'<button class="btn" data-act="edit:'+ek+'|'+esc(id)+'">'+ic('edit',15)+'تعديل</button>':'')+(canEk(ek)?'<button class="btn dng" data-act="del:'+ek+'|'+esc(id)+'">'+ic('trash',15)+'حذف</button>':'')+'<span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div>';
  openModal('<header><div><h1>'+title+'</h1><p>'+sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+b);
 }
 
@@ -2460,8 +2461,8 @@ document.addEventListener('click',function(ev){
  else if(a.indexOf('addph:')===0)addPhoto(a.slice(6));
  else if(a.indexOf('rmph:')===0){var u=a.slice(5).split('|');rmPhoto(u[0],u[1])}
  else if(a.indexOf('more:')===0){var k=a.slice(5);LS[k].n+=100;updateList(k)}
- else if(a.indexOf('new:')===0)openForm(a.slice(4));
- else if(a.indexOf('edit:')===0){var q=a.slice(5).split('|');openForm(q[0],find(q[0],q.slice(1).join('|')))}
+ else if(a.indexOf('new:')===0){if(canEk(a.slice(4)))openForm(a.slice(4))}
+ else if(a.indexOf('edit:')===0){var q=a.slice(5).split('|');if(canEk(q[0]))openForm(q[0],find(q[0],q.slice(1).join('|')))}
  else if(a.indexOf('del:')===0){var d=a.slice(4);$('#dft').insertAdjacentHTML('beforebegin','<div class="box bad" style="width:100%">سيُنقل هذا السجل إلى سلة المحذوفات ولا يُمحى، ويستعيده المدير أو يحذفه نهائياً. <button class="btn dng sm" data-act="delok:'+esc(d)+'">تأكيد الحذف</button></div>');t.disabled=true}
  else if(a.indexOf('delok:')===0){var z=a.slice(6).split('|');remove(z[0],z.slice(1).join('|'))}
 });
