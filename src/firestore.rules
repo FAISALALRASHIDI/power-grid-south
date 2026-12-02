@@ -51,9 +51,13 @@ service cloud.firestore {
     match /log/{id} {
       allow create: if active();
     }
+    // contractors list: admin only (user, 02-12-2026)
+    match /contractors/{id} {
+      allow write: if admin();
+    }
     match /{coll}/{id} {
       allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref']);
-      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref']);
+      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref', 'contractors']);
     }
   }
 }

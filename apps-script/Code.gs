@@ -80,7 +80,13 @@ function writeRow(file, w, uid) {
       var col = sh.getRange(start, w.taskCol, last - start + 1, 1).getDisplayValues();
       for (var i = 0; i < col.length; i++) if (String(col[i][0]).replace(/\s+/g, '') === task) { row = start + i; break; }
     }
+    var fresh = !row;
     if (!row) row = Math.max(last, w.headerRow || 1) + 1;
+    if (fresh && row - 1 > (w.headerRow || 1)) { // a new row looks like the rows above it (font, borders, alignment — user, 02-12-2026)
+      var lc = sh.getLastColumn();
+      sh.getRange(row - 1, 1, 1, lc).copyTo(sh.getRange(row, 1, 1, lc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      sh.setRowHeight(row, sh.getRowHeight(row - 1));
+    }
     Object.keys(w.cells).forEach(function (c) { sh.getRange(row, +c).setValue(String(w.cells[c])); });
     SpreadsheetApp.flush();
     if (!isSheet) {
