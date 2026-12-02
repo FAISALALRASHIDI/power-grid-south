@@ -91,7 +91,7 @@ function writeRow(file, w, uid) {
 }
 
 // «إقفال العطل»: move the fault's row from its sheet (المنخفض / المتوسط) to the closed sheet (مقفلة المنخفض / مقفلة المتوسط),
-// created on first use with the same header plus «تاريخ الإقفال». Google Sheets only. One writer at a time.
+// created on first use exactly like the source sheet (same columns, header and widths — user, 02-12-2026). Google Sheets only. One writer at a time.
 function closeRow(file, c, uid) {
   if (!c.sheet || !c.task || !c.taskCol || !c.closedSheet) return { error: 'bad_request' };
   if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) return { error: 'needs_sheet', message: 'الإقفال يحتاج ملف Google Sheet' };
@@ -109,17 +109,14 @@ function closeRow(file, c, uid) {
     var dst = ss.getSheetByName(c.closedSheet);
     if (!dst) {
       dst = ss.insertSheet(c.closedSheet, ss.getNumSheets());
-      dst.setRightToLeft(true);
+      dst.setRightToLeft(sh.isRightToLeft());
       sh.getRange(hr, 1, 1, lastCol).copyTo(dst.getRange(1, 1));
-      dst.getRange(1, lastCol + 1).setValue('تاريخ الإقفال');
-      sh.getRange(hr, lastCol).copyTo(dst.getRange(1, lastCol + 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-      dst.setFrozenRows(1);
+      for (var w = 1; w <= lastCol; w++) dst.setColumnWidth(w, sh.getColumnWidth(w));
+      dst.setRowHeight(1, sh.getRowHeight(hr));
     }
-    var dCol = 0, hd = dst.getRange(1, 1, 1, dst.getLastColumn()).getDisplayValues()[0];
-    for (var j = 0; j < hd.length; j++) if (String(hd[j]).trim() === 'تاريخ الإقفال') { dCol = j + 1; break; }
     var dRow = dst.getLastRow() + 1;
     sh.getRange(row, 1, 1, lastCol).copyTo(dst.getRange(dRow, 1));
-    if (dCol) dst.getRange(dRow, dCol).setValue(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd HH:mm'));
+    dst.setRowHeight(dRow, sh.getRowHeight(row));
     sh.deleteRow(row);
     SpreadsheetApp.flush();
     return { ok: true, from: row, to: dRow, by: uid };
