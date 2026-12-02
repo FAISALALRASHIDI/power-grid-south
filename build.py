@@ -46,14 +46,16 @@ head = ('<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf
         f'<script src="{FB}firebase-app-compat.js"></script>\n'
         f'<script src="{FB}firebase-auth-compat.js"></script>\n'
         f'<script src="{FB}firebase-firestore-compat.js"></script>\n'
-        '<script src="shim.js"></script>\n</head>\n<body>\n')
+        '<script src="shim.js?v=__SHIMV__"></script>\n</head>\n<body>\n')
 h = head + h + '\n</body>\n</html>\n'
 
 os.makedirs(out, exist_ok=True)
-open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
 relay = os.environ.get('PGI_RELAY') or open(os.path.join(here, 'src', 'relay.txt')).read().strip()
-open(os.path.join(out, 'shim.js'), 'w', encoding='utf-8').write(
-    open(os.path.join(here, 'src', 'shim.js'), encoding='utf-8').read().replace('__RELAY__', relay))
+shim = open(os.path.join(here, 'src', 'shim.js'), encoding='utf-8').read().replace('__RELAY__', relay)
+import hashlib  # cache-busting: phones must not keep an old shim.js with a new page
+h = h.replace('__SHIMV__', hashlib.sha256(shim.encode('utf-8')).hexdigest()[:10], 1)
+open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(h)
+open(os.path.join(out, 'shim.js'), 'w', encoding='utf-8').write(shim)
 open(os.path.join(out, '.nojekyll'), 'w').close()
 shutil.copy(os.path.join(here, 'src', 'riyadh-districts.json'), os.path.join(out, 'riyadh-districts.json'))  # official district boundaries (chat + map)
 # any wrong address under the site (e.g. a link copied with a trailing comma) goes to the main page
