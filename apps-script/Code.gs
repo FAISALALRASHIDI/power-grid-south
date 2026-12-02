@@ -5,6 +5,7 @@
 var BOOK_ID = '19Uy75uOzFl-TwKU6p9zFfXMCvdB-tqE8AgLJ4iOwmRQ';
 var PROJECT = 'power-grid-south';
 var API_KEY = 'AIzaSyDHSESZ6il8zrKu2HpQSEuz5AgxKDwLTFM';
+var BK_FOLDER = 'POWER GRID INTELLIGENCE - Backups';
 var XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 function doPost(e) {
@@ -32,6 +33,10 @@ function doPost(e) {
     if (body.op === 'write') {
       if (!(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
       return out(writeRow(file, body.write || {}, uid));
+    }
+    if (body.op === 'backup') {
+      if (role !== 'admin') return out({ error: 'not_allowed' });
+      return out(saveBackup(body.backup || {}, uid));
     }
     if (body.op === 'close') {
       if (!(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
@@ -133,6 +138,15 @@ function closeRow(file, c, uid) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Daily backup: the site sends the full backup JSON, saved as a new file in the owner's Drive folder
+// «POWER GRID INTELLIGENCE - Backups» (created on first use). Nothing is ever deleted.
+function saveBackup(bk, uid) {
+  if (!bk.name || !bk.content || !/^pgi-backup-[\w-]+\.json$/.test(bk.name)) return { error: 'bad_request' };
+  var it = DriveApp.getFoldersByName(BK_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(BK_FOLDER);
+  var f = folder.createFile(bk.name, String(bk.content), 'application/json');
+  return { ok: true, fileId: f.getId(), name: f.getName(), size: f.getSize(), by: uid };
 }
 
 function doGet() { return out({ ok: true, app: 'POWER GRID INTELLIGENCE relay' }); }

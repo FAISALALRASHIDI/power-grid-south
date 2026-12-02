@@ -608,7 +608,7 @@ async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.
  var c=chCoords(d,hv);m.p=c?c.p:null;
  if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
  m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
- var name=await chOfficial(c.p),how='حدود الأحياء الرسمية';if(!name){name=await chGeo(c.p);how='OpenStreetMap'}if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
+ var name=await chOfficial(c.p),how='حدود الأحياء الرسمية';if(!name){name=await chGeo(c.p);how='الخريطة'}if(!name){name=chNearest(c.p);how='أقرب حي معروف'}
  if(CH.msgs[i]!==m||m.done)return;
  if(name&&(!d.district||m.dauto)){d.district=name;m.dauto=1}
  var res=chConsult(m);
@@ -804,7 +804,7 @@ function cols(ek){
  if(ek==='zones')return [{l:'الرقم',f:function(r){return '<span class="mono">'+esc(r.seq==null?'—':r.seq)+'</span>'+demo(r)}},{l:'المنطقة / الحي',f:function(r){return esc(r.name)}},{l:'الاستشاري المسؤول',f:function(r){return '<span class="b blue">'+esc(r.consultant)+'</span>'}},{l:'أسماء بديلة',f:function(r){return (r.aliases||[]).length?esc(r.aliases.join('، ')):'—'}},{l:'المحطات المرتبطة',f:function(r){return (M.zSt[r._id]||[]).length}},{l:'الأعطال',f:function(r){return (M.zFa[r._id]||[]).length}}];
  if(ek==='stations')return [{l:'رقم المحطة',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم المحطة',f:function(r){return esc(r.name)}},{l:'المنطقة',f:function(r){return esc(r.region||'—')}},{l:'الحي',f:function(r){return esc(r.district||'—')}},{l:'الموقع الجغرافي',f:gps},{l:'الفيادر',f:function(r){return (M.stF[r.no]||[]).length}},{l:'الاستشاري',f:function(r){return consBadge(r._res.status,r._res.consultant)}},{l:'الأعطال',f:function(r){return stationFaults(r.no).length}}];
  if(ek==='feeders')return [{l:'رقم الفيدر',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم الفيدر',f:function(r){return esc(r.name||'—')}},{l:'المحطة',f:function(r){var s=M.stationById[r.stationNo];return '<span class="mono ltr">'+esc(r.stationNo)+'</span>'+(s?' '+esc(s.name):' <span class="b yellow">غير مسجلة</span>')}},{l:'المنطقة',f:function(r){return esc(r.region||'—')}},{l:'نوع الشبكة',f:function(r){return esc(r.network||'—')}},{l:'موقع الفيدر',f:gps},{l:'الاستشاري',f:function(r){return consBadge(r._res.status,r._res.consultant)}},{l:'الأعطال',f:function(r){return feederFaults(r).length}}];
- if(ek==='contractors')return [{l:'رقم المقاول',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم المقاول',f:function(r){return esc(r.name)}},{l:'المنطقة',f:function(r){return esc(r.region||'—')}},{l:'نوع الأعمال',f:function(r){return esc(r.workType||'—')}},{l:'الفرق',f:function(r){return r.teams==null?'—':r.teams}},{l:'المسندة',f:function(r){return contractorFaults(r).length}},{l:'المنجزة',f:function(r){return contractorFaults(r).filter(function(f){return !isOpen(f)}).length}},{l:'المفتوحة',f:function(r){return contractorFaults(r).filter(isOpen).length}}];
+ if(ek==='contractors')return [{l:'رقم المقاول',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم المقاول',f:function(r){return esc(r.name)}},/* المنطقة / نوع الأعمال / الفرق hidden until filled (user, 02-12-2026) */{l:'المسندة',f:function(r){return contractorFaults(r).length}},{l:'المنجزة',f:function(r){return contractorFaults(r).filter(function(f){return !isOpen(f)}).length}},{l:'المفتوحة',f:function(r){return contractorFaults(r).filter(isOpen).length}}];
  var rep=function(r){return r._rep?' <span class="b yellow" title="تكرر '+r._repN+' مرات">'+ic('rep',12)+' متكرر</span>':''};
  var stt=function(r){return (r.actions?'<span class="act">'+esc(r.actions)+'</span>':statusBadge(r.status))+(r.actions&&!isOpen(r)?' '+statusBadge(r.status):'')+rep(r)};
  var tk={l:'رقم المهمة (العطل)',f:function(r){return '<span class="mono ltr">'+esc(r.taskNo||r.faultNo)+'</span>'+demo(r)}};
@@ -1508,7 +1508,8 @@ async function sha(str){try{var b=await crypto.subtle.digest('SHA-256',new TextE
 function b64(blob){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var s=String(r.result);res(s.slice(s.indexOf(',')+1))};r.onerror=rej;r.readAsDataURL(blob)})}
 function unb64(s,type){var bin=atob(s),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:type||'application/octet-stream'})}
 function fileStamp(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())}
-function ago(ts){var m=Math.round((Date.now()-new Date(ts).getTime())/60000);if(isNaN(m))return '';if(m<60)return 'قبل '+Math.max(m,0)+' دقيقة';if(m<2880)return 'قبل '+Math.round(m/60)+' ساعة';return 'قبل '+Math.round(m/1440)+' يوماً'}
+function arN(n,one,two,few,many){return n===1?one:n===2?two:(n>=3&&n<=10?n+' '+few:n+' '+many)} /* Arabic counted nouns: 1, 2, 3–10, 11+ */
+function ago(ts){var m=Math.round((Date.now()-new Date(ts).getTime())/60000);if(isNaN(m))return '';if(m<1)return 'الآن';if(m<60)return 'قبل '+arN(m,'دقيقة','دقيقتين','دقائق','دقيقة');if(m<2880)return 'قبل '+arN(Math.round(m/60),'ساعة','ساعتين','ساعات','ساعة');return 'قبل '+arN(Math.round(m/1440),'يوم','يومين','أيام','يوماً')}
 function lastOk(){return BK.filter(function(b){return b.status==='ok'}).sort(function(a,b){return String(b.ts).localeCompare(String(a.ts))})[0]}
 function bkChip(){
  if(!isAdmin||!db)return '';
@@ -1564,11 +1565,26 @@ async function makeBackup(note,kind){
  var file={format:'pgi-backup',version:1,app:'POWER GRID INTELLIGENCE',createdAt:now(),createdBy:uid||'',kind:kind||'manual',note:note||'',counts:counts,total:total,assetCount:assets.length,assetsMissing:miss,sha256:hash,schema:schemaInfo(),data:data};
  return {file:file,text:JSON.stringify(file),total:total};
 }
+/* website: one automatic backup a day to the owner's Google Drive, taken when an admin has the site open (user, 02-12-2026) */
+var AUTOBK=0;
+async function autoBackup(){
+ if(AUTOBK||!db||!isAdmin)return;var l=lastOk();if(l&&Date.now()-new Date(l.ts).getTime()<20*3600000)return;
+ AUTOBK=1;
+ try{var b=await makeBackup('نسخة يومية تلقائية','auto'),s2=await storeBackup(b,'نسخة يومية تلقائية');
+  if(s2.rec.stored===false){await db.doc('backups/'+s2.id).update({status:'failed',error:'Drive: '+String(s2.rec.storeError||'').slice(0,140)})}
+  else logOp('نسخ احتياطي',{one:'نسخة احتياطية'},'تلقائي · '+b.total+' سجل');
+ }catch(e){try{await db.doc('backups/f_'+now().replace(/[^0-9]/g,'')).set({ts:now(),by:uid||'',kind:'auto',status:'failed',error:String((e&&e.message)||e).slice(0,160)})}catch(x){}}
+ setTimeout(function(){AUTOBK=0},3600000);
+}
 async function storeBackup(b,note){
  var rec={ts:b.file.createdAt,by:uid||'',kind:b.file.kind,note:note||'',counts:b.file.counts,total:b.total,assetCount:b.file.assetCount,sha256:b.file.sha256,size:b.text.length,status:'ok'};
  try{
-  if(!ASSETS)throw new Error('no assets');
-  var up=await ASSETS.upload(new Blob([b.text],{type:'application/json'}));rec.assetId=up.id;
+  if(typeof window.pgiDriveBackup==='function'){ /* website: the file goes to the owner's Google Drive (user, 02-12-2026) */
+   var dv=await window.pgiDriveBackup('pgi-backup-'+fileStamp()+'.json',b.text);rec.drive={fileId:dv.fileId,name:dv.name};rec.size=dv.size||rec.size;
+  }else{
+   if(!ASSETS)throw new Error('no assets');
+   var up=await ASSETS.upload(new Blob([b.text],{type:'application/json'}));rec.assetId=up.id;
+  }
  }catch(e){rec.status='ok';rec.stored=false;rec.storeError=String((e&&e.message)||e).slice(0,120)}
  var id='b_'+b.file.createdAt.replace(/[^0-9]/g,'');
  await db.doc('backups/'+id).set(rec);rec._id=id;if(!BK.some(function(x){return x._id===id}))BK.push(rec);setConn();setTimeout(bkLoad,800);return {id:id,rec:rec};
@@ -1712,7 +1728,7 @@ function renderUsers(){
  var perm=[['البحث والقراءة','✓','✓','✓'],['إضافة وتعديل البيانات','✓','✓','—'],['حذف (نقل إلى السلة)','✓','✓','—'],['الحذف النهائي واستعادة المحذوفات','✓','—','—'],['النسخ الاحتياطي والاستعادة','✓','—','—'],['إدارة المستخدمين','✓','—','—']];
  var h='<div class="ph"><div><h1>المستخدمون والأدوار</h1><p>دورك الحالي: <b>'+ROLE_T[me]+'</b></p></div></div>'+
  '<div class="pn"><header><h2>الصلاحيات</h2></header><div class="tw"><table><thead><tr><th>الصلاحية</th><th>مدير</th><th>محرر</th><th>مشاهد</th></tr></thead><tbody>'+perm.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td></tr>'}).join('')+'</tbody></table></div>'+
- '<div class="cnt">تُفرض الصلاحيات على الخادم بحسب مستوى المشاركة في الصفحة: المدير = «محرر» في قائمة المشاركة، المحرر = «مساهم»، المشاهد = «مشاهد» أو «معلّق». مسار النسخ الاحتياطي مغلق على الخادم أمام غير المديرين.</div></div>';
+ (isAdmin?'<div class="cnt">تُفرض الصلاحيات على الخادم بحسب مستوى المشاركة في الصفحة: المدير = «محرر» في قائمة المشاركة، المحرر = «مساهم»، المشاهد = «مشاهد» أو «معلّق». مسار النسخ الاحتياطي مغلق على الخادم أمام غير المديرين.</div>':'')+'</div>';
  if(isAdmin){
   h+='<div class="pn"><header><h2>إدارة المستخدمين</h2></header><p class="cnt">تُضاف الحسابات وتُغيَّر أدوارها من زر «مشاركة» في أعلى الصفحة (يتولاها المدير أو مالك الصفحة): أضف بريد الموظف واختر «مساهم» ليكون محرراً أو «مشاهد» ليكون مشاهداً، و«محرر» ليكون مديراً. لا يمكن للصفحة نفسها تغيير المشاركة.</p></div>';
   var by={};LOGALL.forEach(function(l){if(!l.uid)return;var o=by[l.uid]=by[l.uid]||{n:0,last:l.ts};o.n++;if(String(l.ts)>String(o.last))o.last=l.ts});
@@ -2300,6 +2316,7 @@ async function connect(){
  db.collection('backups').onSnapshot(function(snap){bkSet(snap,'live')},function(e){BKERR=(e&&(e.code||e.message))||'error';setConn();bkLoad()});
  bkLoad();setTimeout(bkLoad,2500);setInterval(bkLoad,600000);
  BKSETF=bkSet;
+ if(isAdmin&&typeof window.pgiDriveBackup==='function'){setTimeout(autoBackup,15000);setInterval(autoBackup,3600000)}
  db.collection('fault_types').onSnapshot(function(snap){
   var tt=snap.docs.map(function(d){var r=Object.assign({},d.data());r._id=d.id;return r});S.types=tt.filter(function(r){return !r.deleted});TR.types=tt.filter(function(r){return r.deleted});schedule();
  },function(){});
