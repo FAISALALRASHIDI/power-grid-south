@@ -120,7 +120,14 @@ function closeRow(file, c, uid) {
     var dRow = dst.getLastRow() + 1;
     sh.getRange(row, 1, 1, lastCol).copyTo(dst.getRange(dRow, 1));
     dst.setRowHeight(dRow, sh.getRowHeight(row));
+    var seqCol = String(sh.getRange(hr, 1).getDisplayValue()).trim() === 'م'; // «م» column: keep 1, 2, 3… (user, 02-12-2026)
+    if (seqCol) dst.getRange(dRow, 1).setValue(dRow - 1);
     sh.deleteRow(row);
+    if (seqCol && sh.getLastRow() > hr) { // renumber the remaining pre-numbered rows so no gap is left
+      var a = sh.getRange(hr + 1, 1, sh.getLastRow() - hr, 1), av = a.getValues(), n = 0;
+      for (var q = 0; q < av.length; q++) if (av[q][0] !== '' && !isNaN(+av[q][0])) av[q][0] = ++n;
+      a.setValues(av);
+    }
     SpreadsheetApp.flush();
     return { ok: true, from: row, to: dRow, by: uid };
   } finally {
