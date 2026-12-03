@@ -426,7 +426,7 @@ var today=function(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth(
 
 function recompute(){
  var all=[];
- S.lv.forEach(function(r){all.push(r)});S.hv.forEach(function(r){all.push(r)});
+ S.lv.forEach(function(r){r._ek='lv';all.push(r)});S.hv.forEach(function(r){r._ek='hv';all.push(r)});
  M.all=all;
  var rk={},byF={},byS={},byC={},stF={};
  all.forEach(function(f){
@@ -928,7 +928,7 @@ function faultTable(list,lim){
  if(!list.length)return '<div class="empty">لا توجد أعطال مسجلة</div>';
  list=list.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')});
  return '<div class="tw"><table class="t"><thead><tr><th>رقم العطل</th><th>القسم</th><th>التاريخ</th><th>السبب</th><th>الحالة</th></tr></thead><tbody>'+
-  list.slice(0,lim||15).map(function(f){var k=S.hv.indexOf(f)>=0?'hv':'lv';return '<tr tabindex="0" data-open="'+k+'|'+esc(f._id)+'"><td data-l="رقم العطل"><span class="mono ltr">'+esc(f.faultNo)+'</span></td><td data-l="القسم">'+(k==='hv'?'ضغط متوسط':'منخفض')+'</td><td data-l="التاريخ" class="mono">'+esc(f.date||'—')+'</td><td data-l="السبب">'+esc(f.cause||'—')+'</td><td data-l="الحالة">'+statusBadge(f.status)+'</td></tr>'}).join('')+'</tbody></table></div>'+(list.length>(lim||15)?'<div class="cnt">يعرض أحدث '+(lim||15)+' من '+list.length+'.</div>':'');
+  list.slice(0,lim||15).map(function(f){var k=f._ek||(S.hv.indexOf(f)>=0?'hv':'lv');return '<tr tabindex="0" data-open="'+k+'|'+esc(f._id)+'"><td data-l="رقم العطل"><span class="mono ltr">'+esc(f.faultNo)+'</span></td><td data-l="القسم">'+(k==='hv'?'ضغط متوسط':'منخفض')+'</td><td data-l="التاريخ" class="mono">'+esc(f.date||'—')+'</td><td data-l="السبب">'+esc(f.cause||'—')+'</td><td data-l="الحالة">'+statusBadge(f.status)+'</td></tr>'}).join('')+'</tbody></table></div>'+(list.length>(lim||15)?'<div class="cnt">يعرض أحدث '+(lim||15)+' من '+list.length+'.</div>':'');
 }
 function openDetail(ek,id){
  var r=find(ek,id);if(!r)return;var e=E[ek],b='',title='',sub='';
@@ -1065,7 +1065,7 @@ async function save(ek,existing,force,setForce){
   if(e.fault&&!force&&S[ek].some(function(f){return f.faultNo===r.d.faultNo})){
    err.innerHTML='<div class="box warn"><b>رقم العطل '+esc(r.d.faultNo)+' مسجل مسبقاً في هذا القسم.</b><br>إن كان هذا عطلاً مختلفاً فاضغط حفظ مرة أخرى للمتابعة.</div>';setForce();return}
  }
- var data=Object.assign({},existing||{},r.d);delete data._id;delete data._h;delete data._key;delete data._rep;delete data._repN;delete data._ks;delete data._kf;delete data._repBy;
+ var data=Object.assign({},existing||{},r.d);delete data._id;delete data._ek;delete data._h;delete data._key;delete data._rep;delete data._repN;delete data._ks;delete data._kf;delete data._repBy;
  if(e.fault)applyRes(data,resolveFault(data));
  data.updatedAt=now();data.updatedBy=uid||'';if(!existing){data.createdAt=now();data.createdBy=uid}
  var btn=$('#fsave');btn.disabled=true;
@@ -1271,7 +1271,7 @@ async function applyAll(){
    var f=list[i],res=resolveFault(f);
    if(res.status===f.consultantStatus&&res.consultant===(f.consultant||''))continue;
    var d={};applyRes(d,res);d.updatedAt=now();
-   await db.doc((S.hv.indexOf(f)>=0?'faults_hv/':'faults_lv/')+f._id).update(d);chg++;if(res.status==='ok')ok++;
+   await db.doc((f._ek==='hv'?'faults_hv/':'faults_lv/')+f._id).update(d); /* the record's own collection — an HV fault was sent to faults_lv (bug, 03-12-2026) */chg++;if(res.status==='ok')ok++;
   }
   logOp('تعديل',{one:'أعطال'},'تحديد الاستشاري لـ '+ok+' بلاغ');
   toast('تم تحديد الاستشاري لـ '+ok+' بلاغ، وبقي '+(list.length-ok)+' دون تحديد (منطقة غير مسجلة أو تعارض أو تطابق جزئي)');
