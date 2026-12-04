@@ -806,7 +806,7 @@ function cols(ek){
  if(ek==='zones')return [{l:'الرقم',f:function(r){return '<span class="mono">'+esc(r.seq==null?'—':r.seq)+'</span>'+demo(r)}},{l:'المنطقة / الحي',f:function(r){return esc(r.name)}},{l:'الاستشاري المسؤول',f:function(r){return '<span class="b blue">'+esc(r.consultant)+'</span>'}},{l:'أسماء بديلة',f:function(r){return (r.aliases||[]).length?esc(r.aliases.join('، ')):'—'}},{l:'المحطات المرتبطة',f:function(r){return (M.zSt[r._id]||[]).length}},{l:'الأعطال',f:function(r){return (M.zFa[r._id]||[]).length}}];
  if(ek==='stations')return [{l:'رقم المحطة',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم المحطة',f:function(r){return esc(r.name)}},{l:'المنطقة',f:function(r){return esc(r.region||'—')}},{l:'الحي',f:function(r){return esc(r.district||'—')}},{l:'الموقع الجغرافي',f:gps},{l:'الفيادر',f:function(r){return (M.stF[r.no]||[]).length}},{l:'الاستشاري',f:function(r){return consBadge(r._res.status,r._res.consultant)}},{l:'الأعطال',f:function(r){return stationFaults(r.no).length}}];
  if(ek==='feeders')return [{l:'رقم الفيدر',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم الفيدر',f:function(r){return esc(r.name||'—')}},{l:'المحطة',f:function(r){var s=M.stationById[r.stationNo];return '<span class="mono ltr">'+esc(r.stationNo)+'</span>'+(s?' '+esc(s.name):' <span class="b yellow">غير مسجلة</span>')}},{l:'المنطقة',f:function(r){return esc(r.region||'—')}},{l:'نوع الشبكة',f:function(r){return esc(r.network||'—')}},{l:'موقع الفيدر',f:gps},{l:'الاستشاري',f:function(r){return consBadge(r._res.status,r._res.consultant)}},{l:'الأعطال',f:function(r){return feederFaults(r).length}}];
- if(ek==='contractors')return [{l:'رقم المقاول',f:function(r){return '<span class="mono ltr">'+esc(r.no)+'</span>'+demo(r)}},{l:'اسم المقاول',f:function(r){return esc(r.name)}},/* المنطقة / نوع الأعمال / الفرق hidden until filled (user, 02-12-2026) */{l:'المسندة',f:function(r){return contractorFaults(r).length}},{l:'المنجزة',f:function(r){return contractorFaults(r).filter(function(f){return !isOpen(f)}).length}},{l:'المفتوحة',f:function(r){return contractorFaults(r).filter(isOpen).length}}];
+ if(ek==='contractors')return [{l:'التقرير',f:function(r){return '<button class="btn sm" data-act="codone:'+esc(r.name)+'">'+ic('rep',13)+'تقرير المنجزة</button>'+demo(r)}},{l:'اسم المقاول',f:function(r){return esc(r.name)}},/* المنطقة / نوع الأعمال / الفرق hidden until filled (user, 02-12-2026) */{l:'المسندة',f:function(r){return contractorFaults(r).length}},{l:'المنجزة',f:function(r){return contractorFaults(r).filter(function(f){return !isOpen(f)}).length}},{l:'المفتوحة',f:function(r){return contractorFaults(r).filter(isOpen).length}}];
  var rep=function(r){return r._rep?' <span class="b yellow" title="تكرر '+r._repN+' مرات">'+ic('rep',12)+' متكرر</span>':''};
  var stt=function(r){return (r.actions?'<span class="act">'+esc(r.actions)+'</span>':statusBadge(r.status))+(r.actions&&!isOpen(r)?' '+statusBadge(r.status):'')+rep(r)};
  var tk={l:'رقم المهمة (العطل)',f:function(r){return '<span class="mono ltr">'+esc(r.taskNo||r.faultNo)+'</span>'+demo(r)}};
@@ -2098,6 +2098,24 @@ function buildCoReport(b,withAct){var act=function(f){return withAct?nz(f.action
  if(b.hv.length){L.push(b.lv.length?'':'' ,'اعطال المتوسط','');b.hv.forEach(function(f,i){L.push(kc(i+1)+'رقم  الفيدر  '+nz(f.feederNo),'تاريخ البلاغ '+dmy(f.date),'الإجراء الحالي : '+act(f),'')})}
  return L.join('\n').replace(/\n{3,}/g,'\n\n').replace(/\n+$/,'');
 }
+function coDoneRows(name){var n=norm(name).replace(/\s+/g,''),by={name:name,lv:[],hv:[]};
+ ['lv','hv'].forEach(function(ek){S[ek].forEach(function(f){if(isOpen(f))return;if(norm(f.contractor||'').replace(/\s+/g,'')!==n)return;by[ek].push(f)});
+  by[ek].sort(function(a,b){var x=a.closedAt||a.date||'',y=b.closedAt||b.date||'';return x<y?-1:x>y?1:0})});return by}
+function buildCoDone(b){var tot=b.lv.length+b.hv.length;
+ if(!tot)return 'لا توجد أعطال منجزة لهذا المقاول حتى الآن.';
+ var fin=function(f){return f.closedAt?'تاريخ الإنجاز : '+dmy(String(f.closedAt).slice(0,10)):null};
+ var L=['✅ تقرير الأعطال المنجزة','المقاول : '+b.name,'عدد الأعطال المنجزة : ( '+tot+' )'];
+ if(b.lv.length){L.push('','أعطال المنخفض ( '+b.lv.length+' )','');b.lv.forEach(function(f,i){L.push(kc(i+1),'رقم المهمة : '+nz(f.taskNo||f.faultNo),'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ : '+dmy(f.date),fin(f),'الإجراء : '+nz(f.actions),'')})}
+ if(b.hv.length){L.push('','أعطال المتوسط ( '+b.hv.length+' )','');b.hv.forEach(function(f,i){L.push(kc(i+1),'رقم المهمة : '+nz(f.taskNo||f.faultNo),'رقم الفيدر : '+nz(f.feederNo),'تاريخ البلاغ : '+dmy(f.date),fin(f),'الإجراء : '+nz(f.actions),'')})}
+ return L.filter(function(x){return x!==null}).filter(function(x,i,a){return !(x===''&&a[i-1]==='')}).join('\n').replace(/\n+$/,'')}
+function openCoDone(name){var b=coDoneRows(name),tx=buildCoDone(b);
+ openModal('<header><div><h1>تقرير المنجزة · '+esc(b.name)+'</h1><p>'+(b.lv.length+b.hv.length)+' عطل منجز (منخفض '+b.lv.length+' · متوسط '+b.hv.length+')</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label class="full"><span>نص التقرير (يمكنك تعديله قبل النسخ)</span><textarea id="rp_x" class="rpt" dir="rtl" rows="16"></textarea></label></div>'+
+  '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>');
+ $('#rp_x').value=tx;$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx);
+ $('#rp_x').addEventListener('input',function(){$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent($('#rp_x').value)});
+ $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
+}
 function openCoReport(pre){
  var by=coOpen(),keys=Object.keys(by).sort(function(a,b){var x=by[a],y=by[b];return ((x.name==='لم يُسلَّم لمقاول')-(y.name==='لم يُسلَّم لمقاول'))||(y.lv.length+y.hv.length)-(x.lv.length+x.hv.length)||(x.name<y.name?-1:1)});
  if(!keys.length){toast('لا توجد أعطال قائمة');return}
@@ -2225,6 +2243,7 @@ document.addEventListener('click',function(ev){
  else if(a.indexOf('trpurge:')===0){t.outerHTML='<button class="btn dng sm" data-act="trpurgeok:'+a.slice(8)+'">تأكيد الحذف النهائي</button>'}
  else if(a.indexOf('trpurgeok:')===0){var tp=a.slice(10).split('|');trPurge(tp[0],tp.slice(1).join('|'))}
  else if(a.indexOf('coreport:')===0)openCoReport(a.slice(9));
+ else if(a.indexOf('codone:')===0)openCoDone(a.slice(7));
  else if(a.indexOf('kml:')===0)exportKML(a.slice(4));
  else if(a.indexOf('report:')===0)openReport(a.slice(7));
  else if(a==='maplink'){}
