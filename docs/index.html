@@ -295,6 +295,9 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .wm-lay button{border:2px solid transparent;border-radius:14px;background:none;padding:4px;cursor:pointer;font:600 12.5px inherit;font-family:inherit;color:#1f2328;display:flex;flex-direction:column;gap:5px;align-items:center}
 .wm-lay button.on{border-color:#1a73e8}
 .wm-lay i{display:block;width:72px;height:52px;border-radius:10px}
+.wm-leg{position:absolute;z-index:525;right:max(12px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;font:600 13px inherit;font-family:inherit}
+@media(max-width:700px){.wm-leg{right:auto;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 78px)}}
+.wm-leg[hidden]{display:none}.wm-leg span{display:flex;align-items:center;gap:8px}.wm-leg i{width:14px;height:14px;border-radius:4px;display:inline-block}
 .wm-ctl{position:absolute;z-index:510;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .wm-ctl .grp{display:flex;flex-direction:column;border-radius:16px;overflow:hidden}
 .wm-ctl button{width:48px;height:48px;border:0;background:none;color:#1f2328;display:grid;place-items:center;cursor:pointer}
@@ -2266,6 +2269,12 @@ function wmStyle(m){var sp=function(id,k,v){if(m.getLayer(id))try{m.setPaintProp
   m.addSource('wm_db',{type:'geojson',data:{type:'FeatureCollection',features:P}});m.addSource('wm_dn',{type:'geojson',data:{type:'FeatureCollection',features:T}});
   m.addLayer({id:'wm_db',type:'line',source:'wm_db',minzoom:11,paint:{'line-color':'#8c96b4','line-width':1,'line-opacity':.5,'line-dasharray':[3,2]}},'wm_ln_c');
   m.addLayer({id:'wm_dn',type:'symbol',source:'wm_dn',minzoom:10.5,layout:{'text-field':['get','n'],'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],11,12,13,15,16,18],'text-padding':4},paint:{'text-color':'#2f3542','text-halo-color':'rgba(255,255,255,.95)','text-halo-width':1.8}},'wm_ln_c');
+  var CC={'الصخرة المشرفة':'#2e9e5b','سعود كونسلت':'#2f6fd6'},F=[];
+  (j.d||[]).forEach(function(d){var e=(M.zidx||{})[zkey(d.n)],z=e&&e.length?e[0].zone:null,c=z&&CC[z.consultant];if(!c)return;d.r.forEach(function(r){F.push({type:'Feature',properties:{c:c},geometry:{type:'Polygon',coordinates:[r.map(function(q){return [q[1],q[0]]}).concat([[r[0][1],r[0][0]]])]}})})});
+  var vis=WM.base==='cons'?'visible':'none';
+  m.addSource('wm_cf',{type:'geojson',data:{type:'FeatureCollection',features:F}});
+  m.addLayer({id:'wm_cf',type:'fill',source:'wm_cf',layout:{visibility:vis},paint:{'fill-color':['get','c'],'fill-opacity':.36}},'wm_ln_c');
+  m.addLayer({id:'wm_cfo',type:'line',source:'wm_cf',layout:{visibility:vis},paint:{'line-color':['get','c'],'line-width':1.6,'line-opacity':.9}},'wm_ln_c');
   ['label_other','label_village','label_town'].forEach(function(id){sl(id,'visibility','none')})}).catch(function(){})}
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
  if(WM.panel===undefined)WM.panel=window.innerWidth>=900;if(WM.typ===undefined)WM.typ='';if(!WM.base)WM.base='str';if(WM.ln===undefined)WM.ln=false;
@@ -2276,7 +2285,7 @@ function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
   '<button class="wm-chip g" id="wm_lb" data-act="wmln">'+WMI.dist+'المسافات <span id="wm_ls"></span></button><button class="wm-chip g late" id="wm_ob" data-act="wmold">⚠ متأخرة <b id="wm_oc">0</b></button><button class="wm-chip g" id="wm_mb" data-act="wmmiss">'+WMI.nopin+'بلا موقع <b id="wm_mc">0</b></button>'+
   '<button class="wm-chip g" data-act="qsync">'+WMI.sync+'تحديث</button></div></div>'+
   '<div class="wm-panel g" id="wm_box"'+(WM.panel?'':' hidden')+'></div>'+
-  '<div class="wm-lay g" id="wm_lay" hidden><button data-act="wmbase:str" class="'+(WM.base==='str'?'on':'')+'"><i style="background:linear-gradient(135deg,#f4f4f2,#fff 44%,#a3afd2 46%,#fff 49%,#e6e9f0)"></i>شوارع</button><button data-act="wmbase:sat" class="'+(WM.base==='sat'?'on':'')+'"><i style="background:linear-gradient(135deg,#8a7a5c,#c9b48a 40%,#6f6a55)"></i>قمر صناعي</button></div>'+
+  '<div class="wm-lay g" id="wm_lay" hidden><button data-act="wmbase:str" class="'+(WM.base==='str'?'on':'')+'"><i style="background:linear-gradient(135deg,#f4f4f2,#fff 44%,#a3afd2 46%,#fff 49%,#e6e9f0)"></i>شوارع</button><button data-act="wmbase:sat" class="'+(WM.base==='sat'?'on':'')+'"><i style="background:linear-gradient(135deg,#8a7a5c,#c9b48a 40%,#6f6a55)"></i>قمر صناعي</button><button data-act="wmbase:cons" class="'+(WM.base==='cons'?'on':'')+'"><i style="background:linear-gradient(90deg,#2e9e5b 50%,#2f6fd6 50%)"></i>مواقع الاستشاريين</button></div><div class="wm-leg g" id="wm_leg"'+(WM.base==='cons'?'':' hidden')+'><span><i style="background:#2f6fd6"></i>سعود كونسلت</span><span><i style="background:#2e9e5b"></i>الصخرة المشرفة</span></div>'+
   '<div class="wm-ctl"><div class="grp g"><button data-act="wmfit" title="عرض كل المواقع" aria-label="عرض كل المواقع">'+WMI.fit+'</button><button data-act="wmme" title="موقعي" aria-label="تحديد موقعي">'+WMI.loc+'</button></div><div class="grp g"><button data-act="wmzin" title="تكبير" aria-label="تكبير">'+WMI.plus+'</button><button data-act="wmzout" title="تصغير" aria-label="تصغير">'+WMI.minus+'</button></div></div>'+
   '<div class="wm-note g" id="wm_note"></div><div class="wm-sheet g" id="wm_sheet" hidden></div>'+
   '<div class="wm-pick" id="wm_pick" hidden></div></div>';
@@ -2380,7 +2389,7 @@ function wmMe(){if(!navigator.geolocation){toast('تحديد الموقع غير
  navigator.geolocation.getCurrentPosition(function(p){if(!WM.map)return;var ll=[p.coords.longitude,p.coords.latitude];if(WM.me)WM.me.remove();var el=document.createElement('div');el.className='wm-me';
   WM.me=new maplibregl.Marker({element:el}).setLngLat(ll).addTo(WM.map);WM.map.flyTo({center:ll,zoom:Math.max(WM.map.getZoom(),15)})},
   function(){toast('تعذّر تحديد موقعك — اسمح للمتصفح بالوصول للموقع',1)},{enableHighAccuracy:true,timeout:10000})}
-function wmBase(b){WM.base=b;var m=WM.map;if(m&&m.getLayer('wm_sat'))m.setLayoutProperty('wm_sat','visibility',b==='sat'?'visible':'none');var l=$('#wm_lay');if(l){[].forEach.call(l.children,function(x){x.classList.toggle('on',x.dataset.act==='wmbase:'+b)});l.hidden=true}}
+function wmBase(b){WM.base=b;var m=WM.map;if(m&&m.getLayer('wm_sat'))m.setLayoutProperty('wm_sat','visibility',b==='sat'?'visible':'none');if(m){['wm_cf','wm_cfo'].forEach(function(id){if(m.getLayer(id))m.setLayoutProperty(id,'visibility',b==='cons'?'visible':'none')})}var lg=$('#wm_leg');if(lg)lg.hidden=b!=='cons';var l=$('#wm_lay');if(l){[].forEach.call(l.children,function(x){x.classList.toggle('on',x.dataset.act==='wmbase:'+b)});l.hidden=true}}
 function wmToggleFull(){WM.full=true;if(WM.map)setTimeout(function(){WM.map.resize()},60)}
 function wmSetTmp(p){if(!WM.map)return;if(WM.tmp)WM.tmp.remove();var el=document.createElement('div');el.innerHTML=wmPin('#111','x',1);WM.tmp=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([p[1],p[0]]).addTo(WM.map)}
 function wmFind(ek,id){return S[ek].filter(function(f){return f._id===id})[0]}
