@@ -177,11 +177,12 @@ function wmAge(o){var d=String((o.f&&o.f.date)||'').trim(),m=d.match(/^(\d{4})-(
  if(m)t=new Date(+m[1],+m[2]-1,+m[3]);else{m=d.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);if(m)t=new Date(+m[3],+m[2]-1,+m[1])}
  if(!t||isNaN(t))return -1;var n=new Date();n.setHours(0,0,0,0);return Math.max(0,Math.round((n-t)/864e5))}
 function wmLev(a){return a<0?'':a>7?'r':a>wmT()?'o':'g'}
+function wmTip(o){var a=wmAge(o),c=o&&o.f&&o.f.contractor?String(o.f.contractor).replace(/[&<>"]/g,''):'';return a+' يوم من البلاغ'+(c?' · '+c:' · بدون مقاول')}
 function wmHalo(o){return ''}
 /* pin with the overdue day-count inside it (user, 01-12-2026): smaller pin, number in place of the white dot */
 function wmPinN(c,o,sel){var a=wmAge(o),l=wmLev(a);if(!l)return wmPin(c,o.t,sel);var tc={r:'#c5221f',o:'#d56e00',g:'#137333'}[l],n=String(a),fs=n.length>2?8:10.5;
- return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0 0 30 40"><title>'+a+' يوم من البلاغ</title><path d="M15 1C7.3 1 1.5 6.9 1.5 14.4c0 9.6 11.5 21.4 12.6 23.1.4.6 1.4.6 1.8 0C17 35.8 28.5 24 28.5 14.4 28.5 6.9 22.7 1 15 1z" fill="'+c+'" stroke="rgba(0,0,0,.35)"/>'+(o.t==='hv'?'<rect x="6.6" y="6" width="16.8" height="16.8" rx="3" fill="#fff"/>':'<circle cx="15" cy="14.4" r="9" fill="#fff"/>')+'<text x="15" y="14.6" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+tc+'">'+n+'</text></svg>'}
-function wmBadge(o){var a=wmAge(o),l=wmLev(a);if(!l)return '';return '<span class="wm-age '+l+'" title="'+a+' يوم من البلاغ">'+a+'</span>'}
+ return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0 0 30 40"><title>'+wmTip(o)+'</title><path d="M15 1C7.3 1 1.5 6.9 1.5 14.4c0 9.6 11.5 21.4 12.6 23.1.4.6 1.4.6 1.8 0C17 35.8 28.5 24 28.5 14.4 28.5 6.9 22.7 1 15 1z" fill="'+c+'" stroke="rgba(0,0,0,.35)"/>'+(o.t==='hv'?'<rect x="6.6" y="6" width="16.8" height="16.8" rx="3" fill="#fff"/>':'<circle cx="15" cy="14.4" r="9" fill="#fff"/>')+'<text x="15" y="14.6" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+tc+'">'+n+'</text></svg>'}
+function wmBadge(o){var a=wmAge(o),l=wmLev(a);if(!l)return '';return '<span class="wm-age '+l+'" title="'+wmTip(o)+'">'+a+'</span>'}
 function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)&&wmAge(o)>T}).sort(function(a,b){return wmAge(b)-wmAge(a)});
  var all=K.list.filter(function(o){return o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)}),nr=all.filter(function(o){return wmAge(o)>7}).length,no=all.filter(function(o){var a=wmAge(o);return a>T&&a<=7}).length,ng=all.filter(function(o){var a=wmAge(o);return a>=0&&a<=T}).length;
  var C={r:'#d93025',o:'#f29900'};
