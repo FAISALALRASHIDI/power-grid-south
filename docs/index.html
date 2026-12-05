@@ -617,11 +617,13 @@ function chParse(text,hv){
   [/^(fe+d[ae]r|feeder|main\s*feeder|main|f(?=\s*[\/:：=]))\b|^الفيدر|^الرئيسي[ةه]?|رقم\s*الفيدر|رقم\s*الدائر[ةه]/i,'feederNo'],[/^(task|job)\b/i,'skip'],[/رقم\s*المهم[ةه]|^المهم[ةه]/i,'taskNo'],
   [/^(prob[a-z]*|fault|issue)\b|^المشكل[ةه]|^العطل|^نوع\s*العطل|^وصف\s*العطل/i,'prob'],[/^(c[ou]s?t[ou]m[ae]rs?|cust|consumers?)\b|عدد\s*المشتركين|^المشتركين|^المتأثرين/i,'customers'],
   [/^(location|loc|site)\b|^الموقع|^اللوكيشن/i,'loc'],[/^(iso(lation)?(\s*points?)?|isolat)\b|^نقاط\s*العزل|^العزل/i,'isoPoints'],[/^(contractor)\b|^المقاول/i,'contractor'],[/^(date)\b|^التاريخ/i,'date']];
- L.forEach(function(raw){var ln=nd(raw).replace(/^[\s‏‎*•▪️◽️🔸🔹🔶🔷➖\-–—_:.]+/,'').replace(/[‏‎]/g,'').trim();if(!ln||/^[-_—–=]{3,}$/.test(ln))return;
+ var lastI=-1;L.forEach(function(r0,i0){if(nd(r0).replace(/[\s‏‎]/g,''))lastI=i0});
+ L.forEach(function(raw,li){var ln=nd(raw).replace(/^[\s‏‎*•▪️◽️🔸🔹🔶🔷➖\-–—_:.]+/,'').replace(/[‏‎]/g,'').trim();if(!ln||/^[-_—–=]{3,}$/.test(ln))return;
   if(rfWait){rfWait=0;var nx=ln.match(/^(\d{6,})$/);if(nx){rfNo=nx[1];return}}
   if(pend){var pk=pend;pend='';if(!/[:：=]/.test(ln)){if((pk==='stationNo'||pk==='feederNo'||pk==='customers')&&/^\d[\d\s]*$/.test(ln)){d[pk]=ln.replace(/\s+/g,'');return}
    if(pk==='subscription'&&/^[\d\s.\/\-+]+$/.test(ln)){d.subscription=ln;return}if(pk==='prob'&&/[a-z]/i.test(ln)){prob=ln;return}}}
   if(/^(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?$/.test(ln)){rfWait=1;return}
+  var inl=ln.match(/\S\s+(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?\s*(\d{6,})$/)||(li===lastI&&!rfNo?ln.match(/\S\s+(\d{8})$/):null);if(inl){rfNo=inl[1];ln=ln.slice(0,ln.length-inl[0].length+1).trim();if(!ln)return} /* «… محاولة سرقة رقم العطل 52858276»: the fault number at the end of a sentence (user, 05-12-2026) */
   var rf=ln.match(/^(?:رقم\s*)?(?:ال)?عطل\s*[:：=]?\s*(\d{6,})$/)||ln.match(/^(\d{6,})\s*(?:رقم\s*)?(?:ال)?عطل$/);if(rf){rfNo=rf[1];return}
   var tk=ln.match(/^(\d{6,})\s*رقم\s*المهم[ةه]$/)||ln.match(/^رقم\s*المهم[ةه]\s*[:：]?\s*(\d{6,})$/);if(tk){d.taskNo=tk[1];return}
   if(/^[^:：=]{1,30}[:：=]\s*$/.test(ln)){var lk0=ln.replace(/[:：=]\s*$/,'').trim(),lx=null;lab.some(function(x){if(x[0].test(lk0.replace(/\s+(no|on|n0)\.?$/i,''))){lx=x[1];return true}});pend=lx||chFuzzy(lk0)||'';return} /* a label with no value, e.g. «Temporary=» (its value may be on the next line) */
