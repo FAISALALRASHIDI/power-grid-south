@@ -754,7 +754,7 @@ async function chBook(ek,need){var sv=drvSaved();if(!sv&&need)throw new Error('�
  var m=await claude.use('mcp');if(!m)throw new Error('الاتصال غير متاح');
  var r=await m.callTool(DRVS,'download_file_content',{fileId:sv?sv.id:'',exportMimeType:DRVX},{cache:false}),p=drvPl(r),b64=p&&(p.content||p.data);
  if(!b64||typeof b64!=='string')throw new Error('لم يصل محتوى الملف');
- var X=await loadXlsx(),wb=X.read(b64,{type:'base64',cellDates:true}),re=ek==='hv'?/متوسط|عالي/:/منخفض/,nm=wb.SheetNames.filter(function(n){return re.test(n)&&!/مقفل/.test(n)})[0];
+ var X=await loadXlsx(),wb=X.read(b64,{type:'base64',cellDates:true}),nm=shPick(wb.SheetNames,ek);
  if(!nm)throw new Error('لم أجد ورقة '+(ek==='hv'?'«المتوسط»':'«المنخفض»'));
  var ws=wb.Sheets[nm],rg=X.utils.decode_range(ws['!ref']||'A1'),aoa=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),hi=0;
  for(var i=0;i<Math.min(aoa.length,10);i++){var mm=impMap(aoa[i]||[]);if(mm.stationNo!=null||mm.taskNo!=null){hi=i;break}}
@@ -1887,19 +1887,21 @@ function xDate(v){
  if(v==null||v==='')return {d:''};
  if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v)){var q=new Date(v.getTime()+12*3600000);return {d:q.getFullYear()+'-'+pad(q.getMonth()+1)+'-'+pad(q.getDate())}}
  if(typeof v==='number'&&v>20000&&v<80000){var d=new Date(Math.round((v-25569)*86400000));return {d:d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}}
- var s=nd(v).trim(),m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return {d:m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])};
+ var s=nd(v).replace(/[\u200e\u200f]/g,'').trim(),m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return {d:m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])};
  m=s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
  if(m){var a=+m[1],b=+m[2];if(a>12)return {d:m[3]+'-'+pad(b)+'-'+pad(a)};if(b>12)return {d:m[3]+'-'+pad(a)+'-'+pad(b)};return {d:m[3]+'-'+pad(b)+'-'+pad(a),amb:1}}
  return {d:''};
 }
 function consCanon(c){var n=norm(c).replace(/\s+/g,'');if(!n)return '';if(/^(ال)?صخره/.test(n))return 'الصخرة المشرفة';if(/^سعود(كو|ك)ن?سلت/.test(n)||n==='سعود')return 'سعود كونسلت';var hit=consList(false).filter(function(x){return norm(x).replace(/\s+/g,'')===n})[0];return hit||String(c).trim()}
+/* fault sheet finder: Book names (المنخفض / المتوسط) and the company workbook («اعطال ض. م» = low, «اعطال ض ع» = medium; closed «مقفله …» and work-order sheets never match) */
+function shPick(names,ek){var hv=ek==='hv',c=names.filter(function(n){var k=String(n).replace(/[\s.\u200e\u200f]/g,'');return !/مقفل|اوامر|الجديد/.test(k)&&(hv?(/متوسط|عالي/.test(k)||/ضع$/.test(k)):(/منخفض/.test(k)||/ضم$/.test(k)))});return c.filter(function(n){return /^(\s)*(اعطال|أعطال|المنخفض|المتوسط)/.test(n)})[0]||c[0]}
 function hnorm(h){return norm(String(h==null?'':h)).replace(/[:ـ]/g,'').replace(/\s+/g,' ').trim()}
 function impMap(head){
  var map={},used={};
  head.forEach(function(h,i){var n=hnorm(h);if(!n)return;Object.keys(IMPH).forEach(function(k){if(map[k]==null&&IMPH[k].some(function(a){return n===a})){map[k]=i;used[i]=1}})});
  Object.keys(IMPH).forEach(function(k){if(map[k]!=null)return;head.forEach(function(h,i){var n=hnorm(h);if(map[k]==null&&!used[i]&&IMPH[k].some(function(a){return n.indexOf(a)>=0})){map[k]=i;used[i]=1}})});
  if(map.faultNo==null&&map.taskNo!=null)map.faultNo=map.taskNo;
- map.iso=[];head.forEach(function(h,i){var n=hnorm(h);if(n==='العزل'||n==='نقاط العزل')map.iso.push(i)});
+ map.iso=[];head.forEach(function(h,i){var n=hnorm(h);if(/^(نقاط )?العزل ?\d*$/.test(n))map.iso.push(i)});
  return map;
 }
 function planImport(ek,aoa){
@@ -1916,6 +1918,7 @@ function planImport(ek,aoa){
   var iso=!hv?'':map.iso.map(function(ci){return nd(row[ci]==null?'':row[ci]).toString().trim()}).filter(Boolean).join(' - ');
   var tk=nd(g('taskNo')||g('faultNo')).replace(/\s+/g,'');
   var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor')};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
+  if(!hv&&map.kashf!=null&&map.seq!=null&&map.subscription!=null){var z_=nd(g('subscription')),k_=nd(g('kashf')),q_=nd(g('seq'));/* company layout: المنطقه + الكشف + التسلسل are three columns of one subscription number (zone/kashf/seq, e.g. 776/66/52) */if(/^\d{1,4}$/.test(z_)&&/^\d{1,3}$/.test(k_)&&/^\d{1,3}$/.test(q_))d.subscription=z_+'/'+(k_.length<2?'0'+k_:k_)+'/'+(q_.length<2?'0'+q_:q_)}
   var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name;
   if(!tk&&!st&&!d.feederNo&&!d.desc&&!d.actions)continue;
   var srcC=consCanon(g('consultant')),it={row:r+1,d:d,srcC:srcC,state:'ok',notes:[]};
@@ -2064,7 +2067,10 @@ function openSync(){
  openModal('<header><div><h1>تحديث من ملف Excel</h1><p>يُقرأ المنخفض والمتوسط معاً. الملف يمثل الأعطال القائمة التي لم تنتهِ</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
   '<div class="box" id="dv"><h2>من Google Drive</h2>'+(sv?'<div class="cnt">الملف المربوط: <b>'+esc(sv.name)+'</b></div><div class="ft"><button class="btn pri" id="dv_go">تحديث الآن من Drive</button></div>':'')+
   '<div class="fg"><label class="full"><span>'+(sv?'لتغيير الملف: ':'')+'اكتب اسم الملف في Google Drive</span><input id="dv_n" value="'+(sv?'':'Book')+'"></label></div><div class="ft"><button class="btn" id="dv_f">بحث في Drive</button></div><div id="dv_l"></div></div>'+
-  '<div class="fg"><label class="full"><span>أو ارفع ملف Excel (.xlsx) فيه ورقة «المنخفض» وورقة «المتوسط»</span><input type="file" id="im_f" accept=".xlsx,.xls"></label></div><div id="im_out"></div>');
+  '<div class="fg"><label class="full"><span>أو ارفع ملف Excel (.xlsx) فيه ورقة «المنخفض» وورقة «المتوسط»</span><input type="file" id="im_f" accept=".xlsx,.xls"></label></div><div id="im_out"></div>'+
+  (isAdmin?'<div class="box" id="cl"><h2>الأعطال المنجزة من ملف الشركة (للمدير فقط)</h2><div class="cnt">يقرأ ورقتي «مقفله ض.م» و«مقفله ض . ع» ويحفظها في سجل منفصل لا يُحمَّل عند فتح البرنامج. لا يغيّر شيئاً في الملف.</div>'+
+  '<div class="fg"><label><span>السنة</span><input id="cl_y" value="2026" inputmode="numeric"></label><label><span>مقاول واحد (اختياري)</span><input id="cl_c" placeholder="اتركه فارغاً لكل المقاولين"></label><label class="full"><span>ملف الشركة (.xlsx)</span><input type="file" id="cl_f" accept=".xlsx,.xls"></label></div><div id="cl_out"></div></div>':''));
+ closedImportUi();
  if(sv)$('#dv_go').addEventListener('click',function(){drvPull({id:sv.id,title:sv.name})});
  $('#dv_f').addEventListener('click',async function(){
   var nm=($('#dv_n').value||'').trim(),L=$('#dv_l');if(!nm){L.innerHTML='<div class="cnt">اكتب اسم الملف أولاً.</div>';return}
@@ -2082,9 +2088,46 @@ function openSync(){
   catch(x){out.innerHTML='<div class="box bad">تعذّرت قراءة الملف: '+esc((x&&x.message)||'')+'</div>'}
  });
 }
+/* «الأعطال المنجزة» من ملف الشركة (user, 06-12-2026): the closed sheets «مقفله ض.م» (low) / «مقفله ض . ع» (medium) go to their own collection,
+   admin only, never loaded when the program opens; read only for the completed report. The company file itself is never written. */
+var CLOSED='closed_faults';
+function coKey(n){return norm(n||'').replace(/\s+/g,'')}
+function closedPick(names,ek){var hv=ek==='hv';return names.filter(function(n){var k=String(n).replace(/[\s.‎‏]/g,'');return /مقفل/.test(k)&&(hv?(/متوسط|عالي/.test(k)||/ضع$/.test(k)):(/منخفض/.test(k)||/ضم$/.test(k)))})[0]}
+function closedRows(ek,aoa,yr,co){var hv=ek==='hv',hi=0,i,r;
+ for(i=0;i<Math.min(aoa.length,10);i++){var mm=impMap(aoa[i]||[]);if(mm.stationNo!=null||mm.taskNo!=null||mm.contractor!=null){hi=i;break}}
+ var map=impMap(aoa[hi]||[]),tc=map.taskNo;
+ /* «مقفله ض.م» keeps the task number in a column with no title: take the column that holds the most task-like numbers */
+ if(tc==null){var bn=0;for(var c=0;c<8;c++){var n=0;for(r=hi+1;r<Math.min(aoa.length,hi+301);r++){var v=(aoa[r]||[])[c];if(/^\d{6,}$/.test(nd(v==null?'':v).trim()))n++}if(n>bn){bn=n;tc=c}}}
+ if(tc==null)return {err:'لم أجد عمود رقم المهمة',rows:[]};
+ if(map.contractor==null||map.date==null)return {err:'لم أجد عمود المقاول أو التاريخ',rows:[]};
+ var out=[],other=0,bad=0,ck=co?coKey(co):'';
+ for(r=hi+1;r<aoa.length;r++){var row=aoa[r]||[],g=function(k){return map[k]!=null&&row[map[k]]!=null?String(row[map[k]]).trim():''};
+  var tk=nd(row[tc]==null?'':row[tc]).replace(/\s+/g,'');if(!/^\d{6,}$/.test(tk))continue;
+  var dt=xDate(row[map.date]).d;if(!dt){bad++;continue}
+  if(yr&&dt.slice(0,4)!==String(yr)){other++;continue}
+  var con=g('contractor');if(ck&&coKey(con)!==ck)continue;
+  var d={kind:ek,taskNo:tk,date:dt,contractor:con,coKey:coKey(con),desc:g('desc'),actions:g('actions'),source:'company-closed'};
+  if(hv){d.feederNo=nd(g('feederNo'));d.isoPoints=map.iso.map(function(ci){return nd(row[ci]==null?'':row[ci]).toString().trim()}).filter(Boolean).join(' - ')}
+  else{d.stationNo=nd(g('stationNo')).replace(/\s+/g,'');d.feederNo=nd(g('feederNo'))}
+  out.push(d)}
+ return {rows:out,other:other,bad:bad}}
+async function closedSave(rows,prog){var n=0;for(var i=0;i<rows.length;i+=400){var b=db.batch(),part=rows.slice(i,i+400);
+  part.forEach(function(d){b.set(db.collection(CLOSED).doc(d.kind+'_'+d.taskNo),Object.assign({},d,{importedAt:now(),importedBy:uid||''}))});
+  await b.commit();n+=part.length;if(prog)prog(n)}return n}
+function closedImportUi(){var f=$('#cl_f');if(!f)return;
+ f.addEventListener('change',async function(){var fl=this.files[0];if(!fl)return;var out=$('#cl_out');out.innerHTML='<div class="cnt">جارٍ قراءة الملف…</div>';
+  try{var X=await loadXlsx(),wb=X.read(await fl.arrayBuffer(),{type:'array',cellDates:true}),yr=($('#cl_y').value||'').trim(),co=($('#cl_c').value||'').trim(),R={},all=[],h='';
+   ['lv','hv'].forEach(function(ek){var nm=closedPick(wb.SheetNames,ek);if(!nm){R[ek]={err:'لم أجد ورقة '+(ek==='hv'?'«مقفله ض . ع»':'«مقفله ض.م»'),rows:[]};return}
+    R[ek]=closedRows(ek,trimAoa(X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:''})),yr,co);R[ek].sheet=nm;all=all.concat(R[ek].rows)});
+   ['lv','hv'].forEach(function(ek){var x=R[ek];h+='<div class="cnt"><b>'+(ek==='hv'?'المتوسط':'المنخفض')+'</b>'+(x.sheet?' · ورقة «'+esc(x.sheet)+'»':'')+': '+(x.err?esc(x.err):x.rows.length+' عطل منجز'+(x.other?' · خارج السنة '+x.other:'')+(x.bad?' · بلا تاريخ صالح '+x.bad:''))+'</div>'});
+   out.innerHTML=h+(all.length?'<div class="ft"><button class="btn pri" id="cl_go">حفظ '+all.length+' عطل منجز</button></div><div class="cnt" id="cl_m"></div>':'');
+   if(all.length)$('#cl_go').onclick=async function(){this.disabled=true;var m=$('#cl_m');
+    try{var n=await closedSave(all,function(k){m.textContent='تم حفظ '+k+' من '+all.length});m.textContent='تم حفظ '+n+' عطل منجز في سجل المنجزة.'}
+    catch(x){m.textContent='تعذّر الحفظ: '+((x&&(x.code||x.message))||'')}}}
+  catch(x){out.innerHTML='<div class="box bad">تعذّرت قراءة الملف: '+esc((x&&x.message)||'')+'</div>'}})}
 function planSync(sheets){
- var pick=function(re){return sheets.filter(function(s){return re.test(s.name)&&!/مقفل/.test(s.name)})[0]};
- var sl=pick(/منخفض/),sh=pick(/متوسط|عالي/),P={};
+ var pick=function(ek){var n=shPick(sheets.map(function(s){return s.name}),ek);return sheets.filter(function(s){return s.name===n})[0]};
+ var sl=pick('lv'),sh=pick('hv'),P={};
  [['lv',sl],['hv',sh]].forEach(function(x){var ek=x[0],sh_=x[1];
   if(!sh_){P[ek]={plan:{err:'لم أجد ورقة '+(ek==='hv'?'«المتوسط»':'«المنخفض»')+' في الملف',items:[]},close:[]};return}
   var pl=planImport(ek,sh_.aoa);pl.sheet=sh_.name;P[ek]={plan:pl,close:pl.err?[]:planClose(ek,pl)}});
@@ -2181,11 +2224,20 @@ function buildCoDone(b){var tot=b.lv.length+b.hv.length;
 function openCoDone(name){var b=coDoneRows(name),tx=buildCoDone(b);
  openModal('<header><div><h1>تقرير المنجزة · '+esc(b.name)+'</h1><p>'+(b.lv.length+b.hv.length)+' عطل منجز (منخفض '+b.lv.length+' · متوسط '+b.hv.length+')</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
   '<div class="fg"><label class="full"><span>نص التقرير (يمكنك تعديله قبل النسخ)</span><textarea id="rp_x" class="rpt" dir="rtl" rows="16"></textarea></label></div>'+
-  '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>');
+  '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>'+
+  (isAdmin?'<div class="box" id="cd_arc"><h2>المنجزة من ملف الشركة</h2><div class="fg"><label><span>الشهر (اختياري)</span><input type="month" id="cd_m"></label></div><div class="ft"><button class="btn" id="cd_go">عرض</button></div><div id="cd_out"></div></div>':''));
+ if(isAdmin)$('#cd_go').onclick=function(){closedShow(name)};
  $('#rp_x').value=tx;$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx);
  $('#rp_x').addEventListener('input',function(){$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent($('#rp_x').value)});
  $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
 }
+async function closedShow(name){var out=$('#cd_out'),mo=($('#cd_m').value||'').trim();out.innerHTML='<div class="cnt">جارٍ التحميل…</div>';
+ try{var sn=await db.collection(CLOSED).where('coKey','==',coKey(name)).get(),L=[];sn.docs.forEach(function(d){var x=d.data();if(!mo||String(x.date||'').indexOf(mo)===0)L.push(x)});
+  L.sort(function(a,b){return a.kind!==b.kind?(a.kind==='lv'?-1:1):(a.date<b.date?-1:a.date>b.date?1:0)});
+  var lv=L.filter(function(x){return x.kind==='lv'}).length;
+  out.innerHTML='<div class="cnt">'+L.length+' عطل منجز'+(mo?' في '+esc(mo):'')+' (منخفض '+lv+' · متوسط '+(L.length-lv)+')</div>'+(L.length?'<div class="tw"><table class="t"><thead><tr><th>#</th><th>النوع</th><th>رقم المهمة</th><th>المحطة / الرئيسية</th><th>تاريخ البلاغ</th><th>الإجراء</th></tr></thead><tbody>'+
+   L.map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+(x.kind==='hv'?'متوسط':'منخفض')+'</td><td class="mono">'+esc(x.taskNo)+'</td><td class="mono">'+esc(x.kind==='hv'?x.feederNo:x.stationNo)+'</td><td class="mono">'+esc(dmy(x.date))+'</td><td>'+esc(x.actions||'لا يوجد')+'</td></tr>'}).join('')+'</tbody></table></div>':'')}
+ catch(x){out.innerHTML='<div class="box bad">تعذّر التحميل: '+esc((x&&(x.code||x.message))||'')+'</div>'}}
 function openCoReport(pre){
  var by=coOpen(),keys=Object.keys(by).sort(function(a,b){var x=by[a],y=by[b];return ((x.name==='لم يُسلَّم لمقاول')-(y.name==='لم يُسلَّم لمقاول'))||(y.lv.length+y.hv.length)-(x.lv.length+x.hv.length)||(x.name<y.name?-1:1)});
  if(!keys.length){toast('لا توجد أعطال قائمة');return}
