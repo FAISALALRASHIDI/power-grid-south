@@ -2165,7 +2165,7 @@ function openCoDone(name){var b=coDoneRows(name),tx=buildCoDone(b);
  $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
 }
 async function closedShow(name){var out=$('#cd_out'),mo=($('#cd_m').value||'').trim();out.innerHTML='<div class="cnt">جارٍ التحميل…</div>';
- try{var sn=await db.collection(CLOSED).where('coKey','==',coKey(name)).get(),L=[];sn.forEach(function(d){var x=d.data();if(!mo||String(x.date||'').indexOf(mo)===0)L.push(x)});
+ try{var sn=await db.collection(CLOSED).where('coKey','==',coKey(name)).get(),L=[];sn.docs.forEach(function(d){var x=d.data();if(!mo||String(x.date||'').indexOf(mo)===0)L.push(x)});
   L.sort(function(a,b){return a.kind!==b.kind?(a.kind==='lv'?-1:1):(a.date<b.date?-1:a.date>b.date?1:0)});
   var lv=L.filter(function(x){return x.kind==='lv'}).length;
   out.innerHTML='<div class="cnt">'+L.length+' عطل منجز'+(mo?' في '+esc(mo):'')+' (منخفض '+lv+' · متوسط '+(L.length-lv)+')</div>'+(L.length?'<div class="tw"><table class="t"><thead><tr><th>#</th><th>النوع</th><th>رقم المهمة</th><th>المحطة / الرئيسية</th><th>تاريخ البلاغ</th><th>الإجراء</th></tr></thead><tbody>'+
