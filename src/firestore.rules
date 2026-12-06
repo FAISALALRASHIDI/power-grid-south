@@ -55,9 +55,13 @@ service cloud.firestore {
     match /contractors/{id} {
       allow write: if admin();
     }
+    // completed faults from the company workbook (closed sheets): admin only (user, 06-12-2026)
+    match /closed_faults/{id} {
+      allow read, write: if admin();
+    }
     match /{coll}/{id} {
-      allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref']);
-      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref', 'contractors']);
+      allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref', 'closed_faults']);
+      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref', 'contractors', 'closed_faults']);
     }
   }
 }
