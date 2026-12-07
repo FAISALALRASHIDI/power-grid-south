@@ -140,6 +140,7 @@ async function relay(op,extra){
  var r=await fetch(RELAY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({op:op,idToken:tok},extra||{}))});
  if(!r.ok)throw {code:'tool_error',message:'الوسيط '+r.status};
  var j=await r.json();
+ if(j.error==='quota')throw {code:'tool_error',message:'انتهت حصة قاعدة البيانات المجانية لهذا اليوم — تتجدد الساعة 11:00 صباحاً بتوقيت السعودية.'};
  if(j.error==='not_allowed')throw {code:'tool_error',message:'حسابك غير مفعّل أو معطّل — تواصل مع المدير.'};
  if(j.error)throw {code:'tool_error',message:'الوسيط: '+j.error+(j.message?' — '+j.message:'')};
  return j}
