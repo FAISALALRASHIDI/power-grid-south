@@ -2288,6 +2288,11 @@ function wmLabels(){if(!WM.map||!WM.lab)return;WM.lab.clearLayers();var z=WM.map
  if(z>=15&&WM.named){var cnt=0,used={};WM.named.filter(function(o){return o.c<=(z>=16?4:3)}).sort(function(a,c){return a.c-c.c}).forEach(function(o){if(cnt>70)return;var vis=o.ll.filter(function(p){return b.contains(p)});if(!vis.length||used[o.n])return;
   if(put(vis[Math.floor(vis.length/2)],o.n,'wm-r',o.n.length*6+8)){cnt++;used[o.n]=1}})}}
 function wmPin(c,t,sel){return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0 0 30 40"><path d="M15 1C7.3 1 1.5 6.9 1.5 14.4c0 9.6 11.5 21.4 12.6 23.1.4.6 1.4.6 1.8 0C17 35.8 28.5 24 28.5 14.4 28.5 6.9 22.7 1 15 1z" fill="'+c+'" stroke="rgba(0,0,0,.35)"/>'+(t==='hv'?'<rect x="10.5" y="9.9" width="9" height="9" transform="rotate(45 15 14.4)" fill="#fff"/>':'<circle cx="15" cy="14.4" r="5" fill="#fff"/>')+'</svg>'}
+/* medium-voltage fault: straight line between its two isolation points with the distance (user, 07-12-2026) */
+function isoSeg(f){var n=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);if(n.length<2)return null;var a=geoNo(n[0]),b=geoNo(n[1]);if(!a||!b)return null;
+ var R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)*Math.sin(dn/2);
+ return {a:a,b:b,na:n[0],nb:n[1],m:Math.round(2*R*Math.asin(Math.sqrt(x)))}}
+function isoTxt(m){return m>=1000?(m/1000).toFixed(2)+' كم':m+' م'}
 function wmRow(a,b){return '<div class="wm-r2"><span>'+a+'</span><span>'+b+'</span></div>'}
 function wmSrc(o){return o.src==='job'?'محفوظ للشغل':o.src==='st'?'موقع المحطة المحفوظ':'دليل GIS ('+esc(o.from)+')'}
 var WMI={back:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
