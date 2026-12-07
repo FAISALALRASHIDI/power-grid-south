@@ -2221,6 +2221,11 @@ function wmLabels(){if(!WM.map||!WM.lab)return;WM.lab.clearLayers();var z=WM.map
  if(z>=15&&WM.named){var cnt=0,used={};WM.named.filter(function(o){return o.c<=(z>=16?4:3)}).sort(function(a,c){return a.c-c.c}).forEach(function(o){if(cnt>70)return;var vis=o.ll.filter(function(p){return b.contains(p)});if(!vis.length||used[o.n])return;
   if(put(vis[Math.floor(vis.length/2)],o.n,'wm-r',o.n.length*6+8)){cnt++;used[o.n]=1}})}}
 function wmPin(c,t,sel){return '<svg class="wm-pin'+(sel?' on':'')+'" viewBox="0 0 30 40"><path d="M15 1C7.3 1 1.5 6.9 1.5 14.4c0 9.6 11.5 21.4 12.6 23.1.4.6 1.4.6 1.8 0C17 35.8 28.5 24 28.5 14.4 28.5 6.9 22.7 1 15 1z" fill="'+c+'" stroke="rgba(0,0,0,.35)"/>'+(t==='hv'?'<rect x="10.5" y="9.9" width="9" height="9" transform="rotate(45 15 14.4)" fill="#fff"/>':'<circle cx="15" cy="14.4" r="5" fill="#fff"/>')+'</svg>'}
+/* medium-voltage fault: straight line between its two isolation points with the distance (user, 07-12-2026) */
+function isoSeg(f){var n=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);if(n.length<2)return null;var a=geoNo(n[0]),b=geoNo(n[1]);if(!a||!b)return null;
+ var R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)*Math.sin(dn/2);
+ return {a:a,b:b,na:n[0],nb:n[1],m:Math.round(2*R*Math.asin(Math.sqrt(x)))}}
+function isoTxt(m){return m>=1000?(m/1000).toFixed(2)+' كم':m+' م'}
 function wmRow(a,b){return '<div class="wm-r2"><span>'+a+'</span><span>'+b+'</span></div>'}
 function wmSrc(o){return o.src==='job'?'محفوظ للشغل':o.src==='st'?'موقع المحطة المحفوظ':'دليل GIS ('+esc(o.from)+')'}
 function renderMap(){if(WM.map){try{WM.map.remove()}catch(e){}WM.map=null}
@@ -2257,7 +2262,11 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  vis.forEach(function(o){var f=o.f,hv=o.t==='hv';
   L.marker(o.p,{icon:L.divIcon({className:'',html:wmPin(K.col[o.con],o.t),iconSize:[26,36],iconAnchor:[13,36],popupAnchor:[0,-32]}),title:String(f.taskNo||f.faultNo||'')}).bindPopup(
    '<div class="wm-pop"><b style="color:'+K.col[o.con]+'">'+esc(o.con)+'</b>'+wmRow('رقم الشغل','<span class="mono">'+esc(f.taskNo||f.faultNo)+'</span>')+wmRow('النوع',hv?'جهد متوسط':'جهد منخفض')+wmRow('الوصف',esc(f.desc||'—'))+wmRow('الحي',esc(o.dist||'غير محدد'))+
-   (hv?wmRow('الرئيسية',esc(f.feederNo||'—'))+wmRow('نقاط العزل',esc(f.isoPoints||'—')):wmRow('المحطة',esc(f.stationNo||'—')))+wmRow('الحالة',esc(f.actions||f.status||'—'))+wmRow('التاريخ',esc(f.date||'—'))+wmRow('مصدر الموقع',wmSrc(o))+'</div>',{maxWidth:280}).addTo(WM.pins)});
+   (hv?wmRow('الرئيسية',esc(f.feederNo||'—'))+wmRow('نقاط العزل',esc(f.isoPoints||'—'))+(isoSeg(f)?wmRow('المسافة بين نقطتي العزل','≈ '+isoTxt(isoSeg(f).m)+' (خط مستقيم)'):''):wmRow('المحطة',esc(f.stationNo||'—')))+wmRow('الحالة',esc(f.actions||f.status||'—'))+wmRow('التاريخ',esc(f.date||'—'))+wmRow('مصدر الموقع',wmSrc(o))+'</div>',{maxWidth:280}).addTo(WM.pins)});
+ vis.forEach(function(o){if(o.t!=='hv')return;var sg=isoSeg(o.f);if(!sg)return;var col=K.col[o.con]||'#e5484d';
+  L.polyline([sg.a,sg.b],{color:col,weight:5,opacity:.9}).addTo(WM.pins);
+  [[sg.a,sg.na],[sg.b,sg.nb]].forEach(function(q){L.circleMarker(q[0],{radius:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(String(q[1]),{direction:'top',offset:[0,-6]}).addTo(WM.pins)});
+  L.marker([(sg.a[0]+sg.b[0])/2,(sg.a[1]+sg.b[1])/2],{interactive:false,icon:L.divIcon({className:'',html:'<div style="background:'+col+';color:#fff;font:700 12px Tahoma,sans-serif;padding:2px 8px;border-radius:9px;white-space:nowrap;transform:translate(-50%,-130%);box-shadow:0 1px 3px rgba(0,0,0,.4)">≈ '+isoTxt(sg.m)+'</div>',iconSize:[0,0]})}).addTo(WM.pins)});
  if(!WM.fitted||WM.lastSel!==WM.sel){if(vis.length){WM.map.fitBounds(L.latLngBounds(vis.map(function(o){return o.p})).pad(.2),{maxZoom:15});WM.fitted=true}WM.lastSel=WM.sel}
 }
 function wmToggleFull(){WM.full=!WM.full;var w=$('#wm_wrap');if(!w)return;w.classList.toggle('on',WM.full);$('#wm_fb').textContent=WM.full?'تصغير':'تكبير';document.body.style.overflow=WM.full?'hidden':'';if(WM.map)setTimeout(function(){WM.map.invalidateSize()},60)}
