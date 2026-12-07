@@ -225,11 +225,15 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
 }
 function wmKm(a,b){var r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,x=Math.pow(Math.sin(dLa/2),2)+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.pow(Math.sin(dLo/2),2);return 12742*Math.asin(Math.sqrt(x))}
 function wmLines(vis){var m=WM.map;if(!m||!WM.ready||!m.getSource('wm_ln'))return;var L=[],P=[],K=WM.K;
- if(WM.ln){var by={};vis.forEach(function(o){(by[o.con]=by[o.con]||[]).push(o)});
+ if(WM.ln&&WM.typ!=='hv'){var by={}; /* «المتوسط فقط»: no contractor lines, each feeder joins only its own isolation points (user, 07-12-2026) */vis.forEach(function(o){(by[o.con]=by[o.con]||[]).push(o)});
   Object.keys(by).forEach(function(c){var A=by[c].slice();if(A.length<2)return;A.sort(function(a,b){return a.p[1]-b.p[1]});var path=[A.shift()];
    while(A.length){var last=path[path.length-1],bi=0,bd=1e9;A.forEach(function(o,i){var d=wmKm(last.p,o.p);if(d<bd){bd=d;bi=i}});path.push(A.splice(bi,1)[0])}
    for(var i=0;i+1<path.length;i++){var a=path[i].p,b=path[i+1].p,d=wmKm(a,b),pr={c:K.col[c],t:d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم'};
     L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[a[1],a[0]],[b[1],b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(a[1]+b[1])/2,(a[0]+b[0])/2]}})}})}
+ vis.forEach(function(o){if(o.t!=='hv'||WM.typ!=='hv'||o.off)return;var fp=wmFeederPos(o);if(!fp)return;
+  var best=null;String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean).forEach(function(n){var g=geoNo(n);if(g){var d=wmKm(fp,g);if(!best||d<best.d)best={g:g,d:d}}});if(!best)return;
+  var pr={c:K.col[o.con]||'#d93025',t:'≈ '+isoTxt(Math.round(best.d*1000))};
+  L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[fp[1],fp[0]],[best.g[1],best.g[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(fp[1]+best.g[1])/2,(fp[0]+best.g[0])/2]}})});
  vis.forEach(function(o){if(o.t!=='hv')return;var sg=isoSeg(o.f);if(!sg)return;var pr={c:K.col[o.con]||'#d93025',t:'≈ '+isoTxt(sg.m)};
   L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[sg.a[1],sg.a[0]],[sg.b[1],sg.b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(sg.a[1]+sg.b[1])/2,(sg.a[0]+sg.b[0])/2]}})}); /* distance between the two isolation points (user, 07-12-2026) */
  m.getSource('wm_ln').setData({type:'FeatureCollection',features:L});m.getSource('wm_lnm').setData({type:'FeatureCollection',features:P})}
