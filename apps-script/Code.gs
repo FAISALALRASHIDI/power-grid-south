@@ -2,7 +2,7 @@
    Lets signed-in users of the website read the owner's Book.xlsx (and the report chat add rows to it)
    without each employee granting Google Drive access.
    Deploy: Web app · Execute as: Me · Who has access: Anyone. */
-var BOOK_ID = '19Uy75uOzFl-TwKU6p9zFfXMCvdB-tqE8AgLJ4iOwmRQ';
+var BOOK_ID = '1_TCYEgDJp1HWDrjmh_cfPcu7_wjaFeMTgt_q0j49cjc'; // test copy (user, 07-12-2026); old Book: 19Uy75uOzFl-TwKU6p9zFfXMCvdB-tqE8AgLJ4iOwmRQ
 var PROJECT = 'power-grid-south';
 var API_KEY = 'AIzaSyDHSESZ6il8zrKu2HpQSEuz5AgxKDwLTFM';
 var BK_FOLDER = 'POWER GRID INTELLIGENCE - Backups';
@@ -22,6 +22,7 @@ function doPost(e) {
     // 2) the user's role, read from the site database with the user's own token (security rules apply)
     var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/users/' + uid, {
       headers: { Authorization: 'Bearer ' + body.idToken }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 429) return out({ error: 'quota' });
     if (r.getResponseCode() !== 200) return out({ error: 'not_allowed' });
     var f = JSON.parse(r.getContentText()).fields || {};
     var role = f.role && f.role.stringValue, disabled = f.disabled && f.disabled.booleanValue;
