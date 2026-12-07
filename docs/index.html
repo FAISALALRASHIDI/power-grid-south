@@ -1889,7 +1889,9 @@ function xDate(v){
  if(typeof v==='number'&&v>20000&&v<80000){var d=new Date(Math.round((v-25569)*86400000));return {d:d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}}
  var s=nd(v).replace(/[\u200e\u200f]/g,'').trim(),m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return {d:m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])};
  m=s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
- if(m){var a=+m[1],b=+m[2];if(a>12)return {d:m[3]+'-'+pad(b)+'-'+pad(a)};if(b>12)return {d:m[3]+'-'+pad(a)+'-'+pad(b)};return {d:m[3]+'-'+pad(b)+'-'+pad(a),amb:1}}
+ if(m){var a=+m[1],b=+m[2];if(a>12)return {d:m[3]+'-'+pad(b)+'-'+pad(a)};if(b>12)return {d:m[3]+'-'+pad(a)+'-'+pad(b)};/* both day/month orders valid (12/6/2026): take the one nearest today that is not in the future — Google Sheets writes month/day (user, 07-12-2026) */
+  var dm=m[3]+'-'+pad(b)+'-'+pad(a),md=m[3]+'-'+pad(a)+'-'+pad(b),tn=new Date(),td=tn.getFullYear()+'-'+pad(tn.getMonth()+1)+'-'+pad(tn.getDate());
+  var ok=[dm,md].filter(function(x){return x<=td}).sort().reverse();return {d:ok[0]||dm,amb:1}}
  return {d:''};
 }
 function consCanon(c){var n=norm(c).replace(/\s+/g,'');if(!n)return '';if(/^(ال)?صخره/.test(n))return 'الصخرة المشرفة';if(/^سعود(كو|ك)ن?سلت/.test(n)||n==='سعود')return 'سعود كونسلت';var hit=consList(false).filter(function(x){return norm(x).replace(/\s+/g,'')===n})[0];return hit||String(c).trim()}
