@@ -323,7 +323,7 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .wm-home{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#1a73e8;font:700 14.5px inherit;font-family:inherit;padding:0 10px;height:40px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .wm-home:hover{background:rgba(26,115,232,.08)}
 .wm-sep{flex:none;width:1px;height:24px;background:#dadce0}
-.wm-pinw{cursor:pointer}
+.wm-pinw{cursor:pointer;position:relative}.wm-isl{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 11px system-ui,sans-serif;color:#1f2937;background:rgba(255,255,255,.88);padding:0 5px;border-radius:6px;white-space:nowrap;pointer-events:none;margin-top:1px}
 .wm-age{position:absolute;top:-7px;left:22px;min-width:20px;height:19px;padding:0 6px;box-sizing:border-box;border-radius:10px;border:2px solid #fff;color:#fff;font:700 11px/15px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);pointer-events:none;direction:ltr}
 .wm-age.o{background:#f29900}.wm-age.r{background:#d93025}.wm-age.g{background:#1e8e3e}
 .wm-halo{position:absolute;left:50%;top:15px;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(217,48,37,.16);box-shadow:0 0 0 2.5px rgba(217,48,37,.6) inset;pointer-events:none}
@@ -561,7 +561,7 @@ $('#ov').addEventListener('click',function(e){if(e.target.id==='ov')closeModal()
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#ov').hidden)closeModal()});
 
 /* ---------- navigation ---------- */
-var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
+var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['programs','البرامج والاعتمادات','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
 function renderNav(){
  $('#nav').innerHTML=NAV.map(function(n){
   if(n[0]==='|')return '<div class="sep"></div>';
@@ -598,7 +598,7 @@ function refresh(){
  }
 }
 function render(){renderNav();recompute();
- if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='faultdocs'||view==='equipment'||view==='materials')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
+ if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='faultdocs'||view==='equipment'||view==='materials'||view==='programs')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
@@ -1571,7 +1571,7 @@ var ROLE_T={admin:'مدير',editor:'محرر',viewer:'مشاهد'};
 var TR={stations:[],feeders:[],contractors:[],lv:[],hv:[],zones:[],types:[]};
 var BKN={},BKSETF=null;
 function bkLoad(){if(!db||!isAdmin)return Promise.resolve();return db.collection('backups').get().then(function(s2){if(BKSETF)BKSETF(s2,'get')}).catch(function(e2){BKERR=(BKERR?BKERR+' / ':'')+((e2&&(e2.code||e2.message))||'error');setConn()})}
-var BKERR='',BKSRC='',BK=[],LOGALL=[],DL=null,PEND=null,EXTRA={users:1,trash:1,backup:1,reports:1,map:1,chat:1,trespass:1,faultdocs:1,equipment:1,materials:1};
+var BKERR='',BKSRC='',BK=[],LOGALL=[],DL=null,PEND=null,EXTRA={users:1,trash:1,backup:1,reports:1,map:1,chat:1,trespass:1,faultdocs:1,equipment:1,materials:1,programs:1};
 function role(){return isAdmin?'admin':(canWrite?'editor':'viewer')}
 function who(u){return u?(NAMES[u]||'مستخدم'):'—'}
 function cj(v){if(Array.isArray(v))return '['+v.map(cj).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(function(k){return JSON.stringify(k)+':'+cj(v[k])}).join(',')+'}';return JSON.stringify(v===undefined?null:v)}
@@ -2166,8 +2166,13 @@ var KPAL=['#DB4437','#0F9D58','#4285F4','#F4B400','#AB47BC','#00ACC1','#FF7043',
 function kmlConName(f){var c=(f.contractor||'').trim();if(!c)return 'غير محدد';var m=S.contractors.filter(function(x){return norm(x.name).replace(/\s+/g,'')===norm(c).replace(/\s+/g,'')})[0];return m?m.name:c}
 function kmlPos(f,ek){if(f.mapLat&&f.mapLng&&isFinite(+f.mapLat)&&isFinite(+f.mapLng))return {p:[+f.mapLat,+f.mapLng],from:'',src:'job'};
  if(ek==='lv'){var st=M.stationById&&M.stationById[f.stationNo];if(st&&st.lat&&st.lng)return {p:[+st.lat,+st.lng],from:f.stationNo,src:'st'};var g=f.stationNo&&geoNo(f.stationNo);return g?{p:g,from:f.stationNo,src:'gis'}:null}
- var nums=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);for(var i=0;i<nums.length;i++){var g2=geoNo(nums[i]);if(g2)return {p:g2,from:nums[i],src:'gis'}}return null}
-function kmlData(){var out=[];['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var ps=kmlPos(f,ek),d=distOf(f);out.push({t:ek,f:f,con:kmlConName(f),p:ps&&ps.p,from:ps&&ps.from,src:ps&&ps.src,dist:d?d.n:''})})});
+ var nums=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);for(var i=0;i<nums.length;i++){var g2=geoNo(nums[i]);if(g2)return {p:g2,from:nums[i],src:'gis'}}
+ /* no isolation point: «محطة اوف» (the station number sits in the feeder column) or a registered feeder (user, 07-12-2026) */
+ var fn=String(f.feederNo||'').trim(),fl=(M.fdNo&&M.fdNo[fn])||[];
+ if(fn&&!nums.length&&!fl.length){var g3=geoNo(fn);if(g3)return {p:g3,from:fn,src:'gis',off:1}}
+ if(fl.length===1&&+fl[0].lat&&+fl[0].lng)return {p:[+fl[0].lat,+fl[0].lng],from:fn,src:'fd'}
+ return null}
+function kmlData(){var out=[];['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var ps=kmlPos(f,ek),d=distOf(f);out.push({t:ek,f:f,con:kmlConName(f),p:ps&&ps.p,from:ps&&ps.from,src:ps&&ps.src,off:ps&&ps.off,dist:d?d.n:''})})});
  var cons=[];out.forEach(function(o){if(cons.indexOf(o.con)<0)cons.push(o.con)});cons.sort(function(a,b){return a==='غير محدد'?1:b==='غير محدد'?-1:(a<b?-1:a>b?1:0)});
  var col={};cons.forEach(function(c,i){col[c]=c==='غير محدد'?'#757575':KPAL[i%KPAL.length]});return {list:out,cons:cons,col:col}}
 function xesc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]})}
@@ -2199,7 +2204,7 @@ function kmlCard(){var H='<div class="pn"><header><h2>'+ic('pin',18)+' خريط�
  return H+'<div class="cnt">اضغط «عرض على خرائط Google» فتفتح خرائط Google بكل مواقع أشغال المقاول كمحطات على الطريق، تبدأ من موقعك. اضغط رقم الشغل لفتح موقعه وحده.</div><div class="kp2"><div class="k blue"><small>أشغال قائمة بموقع</small><b>'+withP+'</b></div><div class="k"><small>بلا موقع في دليل GIS</small><b>'+(K.list.length-withP)+'</b></div></div>'+rows+'</div>'}
 function mapCard(){var K=REFst==='ok'?kmlData():null,w=K?K.list.filter(function(o){return o.p}).length:0;return '<div class="pn"><header><h2>'+ic('pin',18)+' خريطة الأعمال</h2></header><div class="cnt">مواقع الأشغال القائمة على خريطة جنوب الرياض حسب المقاول، وتتحدث وحدها مع كل تحديث.</div>'+(K?'<div class="kp2"><div class="k blue"><small>على الخريطة</small><b>'+w+'</b></div><div class="k"><small>بلا موقع محفوظ</small><b>'+(K.list.length-w)+'</b></div></div>':'')+'<div class="ft"><button class="btn pri" data-nav="map">'+ic('pin',15)+'فتح الخريطة</button></div></div>'}
 /* new sections, contents to be defined by the user (user, 07-12-2026) */
-function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
+function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين',programs:'البرامج والاعتمادات'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 function renderTrespass(){$('#main').innerHTML='<div class="ph"><div><h1>محاضر التعدي</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 function renderReports(){
  var card=function(ek,t,ic_){var all=S[ek],op=all.filter(isOpen);var cs={};op.forEach(function(f){var c=f.consultant||'غير محدد';cs[c]=(cs[c]||0)+1});
@@ -2399,6 +2404,10 @@ function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(functi
   (L.length?'<div class="wm-ml">'+L.map(function(o){var f=o.f,hv=o.t==='hv',a=wmAge(o);return '<button class="wm-oi" data-act="wmoldgo:'+esc(f._id)+'"><span class="wm-ag" style="background:'+C[wmLev(a)]+'">'+a+' يوم</span><div><b>'+esc(o.con)+'</b> · '+(hv?'متوسط':'منخفض')+'<small>'+(hv?'الرئيسية ':'المحطة ')+esc((hv?f.feederNo:f.stationNo)||'لا يوجد')+' · رقم الشغل '+esc(f.taskNo||f.faultNo||'')+' · '+esc(f.date||'')+'</small></div></button>'}).join('')+'</div>':'<div style="padding:8px 0;color:#59616a">ما فيه أعطال متأخرة.</div>'),'old');
  var th=$('#wm_oth');if(th)th.onchange=function(){WM.T=+th.value;try{localStorage.setItem('pgi_old_t',String(WM.T))}catch(e){}WM.sig='';updateMap();wmOldSheet()}}
 function wmPinEl(o,on){var K=WM.K,el=document.createElement('div');el.className='wm-pinw';el.title=String(o.f.taskNo||o.f.faultNo||'');el.innerHTML=wmHalo(o)+wmPinN(K.col[o.con],o,on);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
+/* «المتوسط فقط»: feeder keeps its pin, every isolation point (station) gets its own dark pin with a bolt, «محطة اوف» gets the same pin with a red dot (user, 07-12-2026) */
+function wmPinIso(no,off,on){return '<svg class="wm-pin'+(on?' on':'')+'" viewBox="0 0 30 40"><title>'+(off?'محطة اوف ':'نقطة عزل ')+esc(no)+'</title><path d="M15 39 L10 31 H5 Q1.5 31 1.5 27.5 V5.5 Q1.5 2 5 2 H25 Q28.5 2 28.5 5.5 V27.5 Q28.5 31 25 31 H20Z" fill="#1f2937" stroke="#fff" stroke-width="1.6"/><path d="M16.5 6 L9 18 H14.5 L12.5 27 L21 14.5 H15.5Z" fill="#facc15"/>'+(off?'<circle cx="25" cy="6" r="5" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>':'')+'</svg><span class="wm-isl">'+esc(no)+'</span>'}
+function wmIsoEl(o,no,off){var el=document.createElement('div');el.className='wm-pinw';el.title=String(no);el.innerHTML=wmPinIso(no,off,false);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
+function wmFeederPos(o){if(o.src==='job')return o.p;var fl=(M.fdNo&&M.fdNo[String(o.f.feederNo||'').trim()])||[];return fl.length===1&&+fl[0].lat&&+fl[0].lng?[+fl[0].lat,+fl[0].lng]:null}
 function wmSetOn(id,on){var k=WM.mk&&WM.mk[id];if(!k)return;k.el.innerHTML=wmHalo(k.o)+wmPinN(WM.K.col[k.o.con],k.o,on);k.el.style.zIndex=on?'5':''}
 function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  if(REFst!=='ok'){if(note)note.textContent='جارٍ تحميل دليل مواقع المحطات…';return}
@@ -2414,9 +2423,15 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
   return '<button data-act="wmsel:'+esc(it[0])+'" class="'+(WM.sel===it[0]?'on':'')+'"><i class="wm-dot" style="background:'+it[2]+'"></i><span>'+esc(it[1])+'</span><b>'+it[3]+'</b></button>'}).join('')}
  wmChips();if(WM.sheet==='miss')wmMissSheet();if(WM.sheet==='old')wmOldSheet();
  if(!WM.map||!WM.ready)return;
- Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};
- vis.forEach(function(o){var on=WM.selId===o.f._id,el=wmPinEl(o,on);if(on)el.style.zIndex='5';
-  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([o.p[1],o.p[0]]).addTo(WM.map),el:el,o:o}});
+ Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};(WM.mk2||[]).forEach(function(x){x.remove()});WM.mk2=[];
+ var addIso=function(o,no,pos,off){var e=wmIsoEl(o,no,off);WM.mk2.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map))};
+ vis.forEach(function(o){var on=WM.selId===o.f._id,pos=o.p;
+  if(WM.typ==='hv'&&o.t==='hv'){
+   if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
+   var nums=String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean),iso=[];nums.forEach(function(n){var g=geoNo(n);if(g){iso.push([n,g]);addIso(o,n,g,false)}});
+   pos=wmFeederPos(o);if(!pos){if(iso.length)return;pos=o.p}}
+  var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
+  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
 }

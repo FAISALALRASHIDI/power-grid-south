@@ -70,7 +70,7 @@ body:has(#wm_wrap) #pgiChip{display:none}
 .wm-home{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#1a73e8;font:700 14.5px inherit;font-family:inherit;padding:0 10px;height:40px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .wm-home:hover{background:rgba(26,115,232,.08)}
 .wm-sep{flex:none;width:1px;height:24px;background:#dadce0}
-.wm-pinw{cursor:pointer}
+.wm-pinw{cursor:pointer;position:relative}.wm-isl{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 11px system-ui,sans-serif;color:#1f2937;background:rgba(255,255,255,.88);padding:0 5px;border-radius:6px;white-space:nowrap;pointer-events:none;margin-top:1px}
 .wm-age{position:absolute;top:-7px;left:22px;min-width:20px;height:19px;padding:0 6px;box-sizing:border-box;border-radius:10px;border:2px solid #fff;color:#fff;font:700 11px/15px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);pointer-events:none;direction:ltr}
 .wm-age.o{background:#f29900}.wm-age.r{background:#d93025}.wm-age.g{background:#1e8e3e}
 .wm-halo{position:absolute;left:50%;top:15px;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(217,48,37,.16);box-shadow:0 0 0 2.5px rgba(217,48,37,.6) inset;pointer-events:none}
@@ -192,6 +192,10 @@ function wmOldSheet(){var K=WM.K;if(!K)return;var T=wmT(),L=K.list.filter(functi
   (L.length?'<div class="wm-ml">'+L.map(function(o){var f=o.f,hv=o.t==='hv',a=wmAge(o);return '<button class="wm-oi" data-act="wmoldgo:'+esc(f._id)+'"><span class="wm-ag" style="background:'+C[wmLev(a)]+'">'+a+' يوم</span><div><b>'+esc(o.con)+'</b> · '+(hv?'متوسط':'منخفض')+'<small>'+(hv?'الرئيسية ':'المحطة ')+esc((hv?f.feederNo:f.stationNo)||'لا يوجد')+' · رقم الشغل '+esc(f.taskNo||f.faultNo||'')+' · '+esc(f.date||'')+'</small></div></button>'}).join('')+'</div>':'<div style="padding:8px 0;color:#59616a">ما فيه أعطال متأخرة.</div>'),'old');
  var th=$('#wm_oth');if(th)th.onchange=function(){WM.T=+th.value;try{localStorage.setItem('pgi_old_t',String(WM.T))}catch(e){}WM.sig='';updateMap();wmOldSheet()}}
 function wmPinEl(o,on){var K=WM.K,el=document.createElement('div');el.className='wm-pinw';el.title=String(o.f.taskNo||o.f.faultNo||'');el.innerHTML=wmHalo(o)+wmPinN(K.col[o.con],o,on);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
+/* «المتوسط فقط»: feeder keeps its pin, every isolation point (station) gets its own dark pin with a bolt, «محطة اوف» gets the same pin with a red dot (user, 07-12-2026) */
+function wmPinIso(no,off,on){return '<svg class="wm-pin'+(on?' on':'')+'" viewBox="0 0 30 40"><title>'+(off?'محطة اوف ':'نقطة عزل ')+esc(no)+'</title><path d="M15 39 L10 31 H5 Q1.5 31 1.5 27.5 V5.5 Q1.5 2 5 2 H25 Q28.5 2 28.5 5.5 V27.5 Q28.5 31 25 31 H20Z" fill="#1f2937" stroke="#fff" stroke-width="1.6"/><path d="M16.5 6 L9 18 H14.5 L12.5 27 L21 14.5 H15.5Z" fill="#facc15"/>'+(off?'<circle cx="25" cy="6" r="5" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>':'')+'</svg><span class="wm-isl">'+esc(no)+'</span>'}
+function wmIsoEl(o,no,off){var el=document.createElement('div');el.className='wm-pinw';el.title=String(no);el.innerHTML=wmPinIso(no,off,false);el.addEventListener('click',function(e){e.stopPropagation();wmShow(o)});return el}
+function wmFeederPos(o){if(o.src==='job')return o.p;var fl=(M.fdNo&&M.fdNo[String(o.f.feederNo||'').trim()])||[];return fl.length===1&&+fl[0].lat&&+fl[0].lng?[+fl[0].lat,+fl[0].lng]:null}
 function wmSetOn(id,on){var k=WM.mk&&WM.mk[id];if(!k)return;k.el.innerHTML=wmHalo(k.o)+wmPinN(WM.K.col[k.o.con],k.o,on);k.el.style.zIndex=on?'5':''}
 function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  if(REFst!=='ok'){if(note)note.textContent='جارٍ تحميل دليل مواقع المحطات…';return}
@@ -207,9 +211,15 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
   return '<button data-act="wmsel:'+esc(it[0])+'" class="'+(WM.sel===it[0]?'on':'')+'"><i class="wm-dot" style="background:'+it[2]+'"></i><span>'+esc(it[1])+'</span><b>'+it[3]+'</b></button>'}).join('')}
  wmChips();if(WM.sheet==='miss')wmMissSheet();if(WM.sheet==='old')wmOldSheet();
  if(!WM.map||!WM.ready)return;
- Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};
- vis.forEach(function(o){var on=WM.selId===o.f._id,el=wmPinEl(o,on);if(on)el.style.zIndex='5';
-  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([o.p[1],o.p[0]]).addTo(WM.map),el:el,o:o}});
+ Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};(WM.mk2||[]).forEach(function(x){x.remove()});WM.mk2=[];
+ var addIso=function(o,no,pos,off){var e=wmIsoEl(o,no,off);WM.mk2.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map))};
+ vis.forEach(function(o){var on=WM.selId===o.f._id,pos=o.p;
+  if(WM.typ==='hv'&&o.t==='hv'){
+   if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
+   var nums=String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean),iso=[];nums.forEach(function(n){var g=geoNo(n);if(g){iso.push([n,g]);addIso(o,n,g,false)}});
+   pos=wmFeederPos(o);if(!pos){if(iso.length)return;pos=o.p}}
+  var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
+  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
 }

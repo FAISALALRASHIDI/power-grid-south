@@ -494,7 +494,7 @@ $('#ov').addEventListener('click',function(e){if(e.target.id==='ov')closeModal()
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#ov').hidden)closeModal()});
 
 /* ---------- navigation ---------- */
-var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
+var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['programs','البرامج والاعتمادات','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
 function renderNav(){
  $('#nav').innerHTML=NAV.map(function(n){
   if(n[0]==='|')return '<div class="sep"></div>';
@@ -531,7 +531,7 @@ function refresh(){
  }
 }
 function render(){renderNav();recompute();
- if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='faultdocs'||view==='equipment'||view==='materials')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
+ if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='faultdocs'||view==='equipment'||view==='materials'||view==='programs')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
@@ -1504,7 +1504,7 @@ var ROLE_T={admin:'مدير',editor:'محرر',viewer:'مشاهد'};
 var TR={stations:[],feeders:[],contractors:[],lv:[],hv:[],zones:[],types:[]};
 var BKN={},BKSETF=null;
 function bkLoad(){if(!db||!isAdmin)return Promise.resolve();return db.collection('backups').get().then(function(s2){if(BKSETF)BKSETF(s2,'get')}).catch(function(e2){BKERR=(BKERR?BKERR+' / ':'')+((e2&&(e2.code||e2.message))||'error');setConn()})}
-var BKERR='',BKSRC='',BK=[],LOGALL=[],DL=null,PEND=null,EXTRA={users:1,trash:1,backup:1,reports:1,map:1,chat:1,trespass:1,faultdocs:1,equipment:1,materials:1};
+var BKERR='',BKSRC='',BK=[],LOGALL=[],DL=null,PEND=null,EXTRA={users:1,trash:1,backup:1,reports:1,map:1,chat:1,trespass:1,faultdocs:1,equipment:1,materials:1,programs:1};
 function role(){return isAdmin?'admin':(canWrite?'editor':'viewer')}
 function who(u){return u?(NAMES[u]||'مستخدم'):'—'}
 function cj(v){if(Array.isArray(v))return '['+v.map(cj).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(function(k){return JSON.stringify(k)+':'+cj(v[k])}).join(',')+'}';return JSON.stringify(v===undefined?null:v)}
@@ -2099,8 +2099,13 @@ var KPAL=['#DB4437','#0F9D58','#4285F4','#F4B400','#AB47BC','#00ACC1','#FF7043',
 function kmlConName(f){var c=(f.contractor||'').trim();if(!c)return 'غير محدد';var m=S.contractors.filter(function(x){return norm(x.name).replace(/\s+/g,'')===norm(c).replace(/\s+/g,'')})[0];return m?m.name:c}
 function kmlPos(f,ek){if(f.mapLat&&f.mapLng&&isFinite(+f.mapLat)&&isFinite(+f.mapLng))return {p:[+f.mapLat,+f.mapLng],from:'',src:'job'};
  if(ek==='lv'){var st=M.stationById&&M.stationById[f.stationNo];if(st&&st.lat&&st.lng)return {p:[+st.lat,+st.lng],from:f.stationNo,src:'st'};var g=f.stationNo&&geoNo(f.stationNo);return g?{p:g,from:f.stationNo,src:'gis'}:null}
- var nums=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);for(var i=0;i<nums.length;i++){var g2=geoNo(nums[i]);if(g2)return {p:g2,from:nums[i],src:'gis'}}return null}
-function kmlData(){var out=[];['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var ps=kmlPos(f,ek),d=distOf(f);out.push({t:ek,f:f,con:kmlConName(f),p:ps&&ps.p,from:ps&&ps.from,src:ps&&ps.src,dist:d?d.n:''})})});
+ var nums=String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean);for(var i=0;i<nums.length;i++){var g2=geoNo(nums[i]);if(g2)return {p:g2,from:nums[i],src:'gis'}}
+ /* no isolation point: «محطة اوف» (the station number sits in the feeder column) or a registered feeder (user, 07-12-2026) */
+ var fn=String(f.feederNo||'').trim(),fl=(M.fdNo&&M.fdNo[fn])||[];
+ if(fn&&!nums.length&&!fl.length){var g3=geoNo(fn);if(g3)return {p:g3,from:fn,src:'gis',off:1}}
+ if(fl.length===1&&+fl[0].lat&&+fl[0].lng)return {p:[+fl[0].lat,+fl[0].lng],from:fn,src:'fd'}
+ return null}
+function kmlData(){var out=[];['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var ps=kmlPos(f,ek),d=distOf(f);out.push({t:ek,f:f,con:kmlConName(f),p:ps&&ps.p,from:ps&&ps.from,src:ps&&ps.src,off:ps&&ps.off,dist:d?d.n:''})})});
  var cons=[];out.forEach(function(o){if(cons.indexOf(o.con)<0)cons.push(o.con)});cons.sort(function(a,b){return a==='غير محدد'?1:b==='غير محدد'?-1:(a<b?-1:a>b?1:0)});
  var col={};cons.forEach(function(c,i){col[c]=c==='غير محدد'?'#757575':KPAL[i%KPAL.length]});return {list:out,cons:cons,col:col}}
 function xesc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]})}
@@ -2132,7 +2137,7 @@ function kmlCard(){var H='<div class="pn"><header><h2>'+ic('pin',18)+' خريط�
  return H+'<div class="cnt">اضغط «عرض على خرائط Google» فتفتح خرائط Google بكل مواقع أشغال المقاول كمحطات على الطريق، تبدأ من موقعك. اضغط رقم الشغل لفتح موقعه وحده.</div><div class="kp2"><div class="k blue"><small>أشغال قائمة بموقع</small><b>'+withP+'</b></div><div class="k"><small>بلا موقع في دليل GIS</small><b>'+(K.list.length-withP)+'</b></div></div>'+rows+'</div>'}
 function mapCard(){var K=REFst==='ok'?kmlData():null,w=K?K.list.filter(function(o){return o.p}).length:0;return '<div class="pn"><header><h2>'+ic('pin',18)+' خريطة الأعمال</h2></header><div class="cnt">مواقع الأشغال القائمة على خريطة جنوب الرياض حسب المقاول، وتتحدث وحدها مع كل تحديث.</div>'+(K?'<div class="kp2"><div class="k blue"><small>على الخريطة</small><b>'+w+'</b></div><div class="k"><small>بلا موقع محفوظ</small><b>'+(K.list.length-w)+'</b></div></div>':'')+'<div class="ft"><button class="btn pri" data-nav="map">'+ic('pin',15)+'فتح الخريطة</button></div></div>'}
 /* new sections, contents to be defined by the user (user, 07-12-2026) */
-function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
+function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين',programs:'البرامج والاعتمادات'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 function renderTrespass(){$('#main').innerHTML='<div class="ph"><div><h1>محاضر التعدي</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 function renderReports(){
  var card=function(ek,t,ic_){var all=S[ek],op=all.filter(isOpen);var cs={};op.forEach(function(f){var c=f.consultant||'غير محدد';cs[c]=(cs[c]||0)+1});
