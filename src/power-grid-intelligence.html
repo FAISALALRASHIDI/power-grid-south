@@ -1855,7 +1855,7 @@ function planImport(ek,aoa){
   var tk=nd(g('taskNo')||g('faultNo')).replace(/\s+/g,'');
   var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor'),xRow:r+1};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
   if(!hv&&map.kashf!=null&&map.seq!=null&&map.subscription!=null){var z_=nd(g('subscription')),k_=nd(g('kashf')),q_=nd(g('seq'));/* company layout: المنطقه + الكشف + التسلسل are three columns of one subscription number (zone/kashf/seq, e.g. 776/66/52) */if(/^\d{1,4}$/.test(z_)&&/^\d{1,3}$/.test(k_)&&/^\d{1,3}$/.test(q_))d.subscription=z_+'/'+(k_.length<2?'0'+k_:k_)+'/'+(q_.length<2?'0'+q_:q_)}
-  var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name;
+  var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0]||S.contractors.filter(function(c){return c.formerName&&norm(c.formerName).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name; /* old contractor name in Excel maps to the new name (formerName) (user, 08-12-2026) */
   if(!tk&&!st&&!d.feederNo&&!d.desc&&!d.actions)continue;
   var srcC=consCanon(g('consultant')),it={row:r+1,d:d,srcC:srcC,state:'ok',notes:[]};
   if(!hv&&!st){it.state='skip';it.notes.push('بلا رقم محطة')}
