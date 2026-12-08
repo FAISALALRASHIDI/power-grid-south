@@ -230,7 +230,7 @@ function wmKm(a,b){var r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,x=Math.
 function wmLines(vis){var m=WM.map;if(!m||!WM.ready||!m.getSource('wm_ln'))return;var L=[],P=[],K=WM.K;
  var pp=function(o){return (WM.typ==='hv'&&o.t==='hv'&&!o.off&&wmFeederPos(o))||o.p}; /* in «المتوسط» the contractor lines join the feeder pins as shown (user, 07-12-2026) */
  if(WM.ln){var by={};vis.forEach(function(o){(by[o.con]=by[o.con]||[]).push(o)});
-  Object.keys(by).forEach(function(c){var A=by[c].slice();if(A.length<2)return;A.sort(function(a,b){return pp(a)[1]-pp(b)[1]});var path=[A.shift()];
+  Object.keys(by).forEach(function(c){var A=by[c].slice();if(A.length<2||c==='غير محدد')return; /* faults with no contractor are not a contractor: never chained to each other (user, 08-12-2026) */A.sort(function(a,b){return pp(a)[1]-pp(b)[1]});var path=[A.shift()];
    while(A.length){var last=path[path.length-1],bi=0,bd=1e9;A.forEach(function(o,i){var d=wmKm(pp(last),pp(o));if(d<bd){bd=d;bi=i}});path.push(A.splice(bi,1)[0])}
    for(var i=0;i+1<path.length;i++){var a=pp(path[i]),b=pp(path[i+1]),d=wmKm(a,b),pr={c:K.col[c],t:d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم'};
     L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[a[1],a[0]],[b[1],b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(a[1]+b[1])/2,(a[0]+b[0])/2]}})}})}
