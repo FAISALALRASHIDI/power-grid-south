@@ -2261,7 +2261,9 @@ function renderReports(){
 function dmy(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'-'+m[2]+'-'+m[1]:(d||'لا يوجد')}
 function coOpen(){var by={};['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var k=(f.contractor||'').trim()||'لم يُسلَّم لمقاول';var n=norm(k).replace(/\s+/g,'');var b=by[n]=by[n]||{name:k,lv:[],hv:[]};b[ek].push(f)})});
  Object.keys(by).forEach(function(n){['lv','hv'].forEach(function(ek){by[n][ek].sort(function(a,b){return (a.date||'')<(b.date||'')?-1:1})})});return by}
-function buildCoReport(b,withAct){var act=function(f){return withAct?nz(f.actions):''};
+function buildCoReport(b,withAct,kind){var act=function(f){return withAct?nz(f.actions):''}; /* kind: '' both, 'lv' or 'hv' only (user, 08-12-2026) */
+ if(kind)b={name:b.name,lv:kind==='lv'?b.lv:[],hv:kind==='hv'?b.hv:[]};
+ if(!b.lv.length&&!b.hv.length)return 'لا توجد أعطال '+(kind==='lv'?'منخفض':'متوسط')+' قائمة لـ'+b.name+'.';
  var L=['تحديث للاعطال القائمة ⚠️','اعطال '+b.name+'  :','عدد الأعطال : ( '+(b.lv.length+b.hv.length)+' )'];
  if(b.lv.length){L.push('','اعطال المنخفض','');b.lv.forEach(function(f,i){L.push(kc(i+1)+'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ '+dmy(f.date),'الإجراء الحالي : '+act(f),'')})}
  if(b.hv.length){L.push(b.lv.length?'':'' ,'اعطال المتوسط','');b.hv.forEach(function(f,i){L.push(kc(i+1)+'رقم  الفيدر  '+nz(f.feederNo),'تاريخ البلاغ '+dmy(f.date),'الإجراء الحالي : '+act(f),'')})}
@@ -2300,12 +2302,13 @@ function openCoReport(pre){
  var sel=pre&&by[pre]?pre:keys[0];
  openModal('<header><div><h1>تقرير المقاولين</h1><p id="rp_n"></p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
   '<div class="fg"><label class="full"><span>المقاول</span><select id="rp_co">'+keys.map(function(k){var b=by[k];return '<option value="'+esc(k)+'"'+(k===sel?' selected':'')+'>'+esc(b.name)+' — '+(b.lv.length+b.hv.length)+' عطل (منخفض '+b.lv.length+' · متوسط '+b.hv.length+')</option>'}).join('')+'</select></label>'+
+  '<label class="full"><span>نوع الأعطال</span><select id="rp_k"><option value="">المنخفض والمتوسط معاً</option><option value="lv">المنخفض فقط</option><option value="hv">المتوسط فقط</option></select></label>'+
   '<label class="full"><input type="checkbox" id="rp_ac"> <span style="display:inline">تعبئة «الإجراء الحالي» من البرنامج (اتركه فارغاً لينتظر رد المقاول)</span></label>'+
   '<label class="full"><span>نص التقرير (يمكنك تعديله قبل النسخ)</span><textarea id="rp_x" class="rpt" dir="rtl" rows="16"></textarea></label></div>'+
   '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>');
  $('#rp_ac').addEventListener('change',function(){gen()});
- var gen=function(){var b=by[$('#rp_co').value],tx=buildCoReport(b,$('#rp_ac').checked);$('#rp_x').value=tx;$('#rp_n').textContent=b.name+': '+(b.lv.length+b.hv.length)+' عطل قائم';$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx)};
- $('#rp_co').addEventListener('change',gen);
+ var gen=function(){var b=by[$('#rp_co').value],k=$('#rp_k').value,tx=buildCoReport(b,$('#rp_ac').checked,k),cnt=k==='lv'?b.lv.length:k==='hv'?b.hv.length:b.lv.length+b.hv.length;$('#rp_x').value=tx;$('#rp_n').textContent=b.name+': '+cnt+' عطل قائم'+(k==='lv'?' (منخفض)':k==='hv'?' (متوسط)':'');$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx)};
+ $('#rp_co').addEventListener('change',gen);$('#rp_k').addEventListener('change',gen);
  $('#rp_x').addEventListener('input',function(){$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent($('#rp_x').value)});
  $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ، الصقه في قروب المقاول'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
  gen();
