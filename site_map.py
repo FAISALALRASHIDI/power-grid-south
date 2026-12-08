@@ -213,6 +213,7 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  if(!WM.map||!WM.ready)return;
  Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};(WM.mk2||[]).forEach(function(x){x.remove()});WM.mk2=[];
  var addIso=function(o,no,pos,off){var e=wmIsoEl(o,no,off);WM.mk2.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map))};
+ var stk={}; /* pins on the same spot (two faults on one feeder) are fanned out so none hides another (user, 08-12-2026) */
  vis.forEach(function(o){var on=WM.selId===o.f._id,pos=o.p;
   if(WM.typ==='hv'&&o.t==='hv'){
    if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
@@ -220,7 +221,8 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
    pos=wmFeederPos(o);var fdp=!!pos;if(!pos){if(iso.length)return;pos=o.p}}
   var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
   if(WM.typ==='hv'&&o.t==='hv'&&fdp)el.insertAdjacentHTML('beforeend','<span class="wm-isl">فيدر '+esc(o.f.feederNo)+'</span>'); /* feeder pin labelled so it is told apart from the isolation points (user, 08-12-2026) */
-  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
+  var sk=(+pos[0]).toFixed(5)+','+(+pos[1]).toFixed(5),si=stk[sk]=(stk[sk]||0)+1,dx=si===1?0:(si%2?-1:1)*Math.floor(si/2)*30;
+  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom',offset:[dx,0]}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
 }
