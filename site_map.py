@@ -217,8 +217,9 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
   if(WM.typ==='hv'&&o.t==='hv'){
    if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
    var nums=String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean),iso=[];nums.forEach(function(n){var g=geoNo(n);if(g){iso.push([n,g]);addIso(o,n,g,false)}});
-   pos=wmFeederPos(o);if(!pos){if(iso.length)return;pos=o.p}}
+   pos=wmFeederPos(o);var fdp=!!pos;if(!pos){if(iso.length)return;pos=o.p}}
   var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
+  if(WM.typ==='hv'&&o.t==='hv'&&fdp)el.insertAdjacentHTML('beforeend','<span class="wm-isl">فيدر '+esc(o.f.feederNo)+'</span>'); /* feeder pin labelled so it is told apart from the isolation points (user, 08-12-2026) */
   WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
@@ -250,6 +251,10 @@ function wmShow(o){var K=WM.K,f=o.f,hv=o.t==='hv',c=K.col[o.con];
  wmSheet('<div class="grab"></div><div class="hd"><i class="wm-dot" style="background:'+c+'"></i><b>'+esc(o.con)+'</b><span class="tg">'+(hv?'جهد متوسط':'جهد منخفض')+'</span><button class="wm-ib x" data-act="wmclose" aria-label="إغلاق">'+WMI.x+'</button></div>'+
   '<div class="wm-kv">'+kv.map(function(r){return '<span>'+r[0]+'</span><span>'+r[1]+'</span>'}).join('')+'</div>'+
   '<div class="acts"><button class="p" data-open="'+o.t+'|'+esc(f._id)+'">فتح السجل</button>'+(g?'<a href="'+esc(g)+'" target="_blank" rel="noopener">Google Maps</a>':(canWrite?'<button data-act="wmadd:'+o.t+'|'+esc(f._id)+'">إضافة موقع</button>':''))+'</div>','pin');
+ var fp0=WM.typ==='hv'&&hv&&!o.off&&wmFeederPos(o);
+ if(fp0&&WM.map){var pts=[fp0];String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean).forEach(function(n){var g=geoNo(n);if(g)pts.push(g)});if(pts.length===1&&o.p)pts.push(o.p);
+  if(pts.length>1){var sh0=$('#wm_sheet'),sm0=window.innerWidth<900,la=pts.map(function(q){return q[0]}),lo=pts.map(function(q){return q[1]});
+   WM.map.fitBounds([[Math.min.apply(null,lo),Math.min.apply(null,la)],[Math.max.apply(null,lo),Math.max.apply(null,la)]],{padding:sm0?{top:90,bottom:Math.min(window.innerHeight*0.55,(sh0?sh0.offsetHeight:0)+40),left:40,right:40}:{top:110,bottom:60,left:80,right:400},maxZoom:16.5,duration:600});return}} /* «المتوسط»: zoom out enough to show the feeder with its isolation points (user, 08-12-2026) */
  if(o.p&&WM.map){var sh=$('#wm_sheet'),sm=window.innerWidth<900;WM.map.easeTo({center:[o.p[1],o.p[0]],zoom:Math.max(WM.map.getZoom(),15.5),offset:[0,sm?-Math.max(0,(sh?sh.offsetHeight:0)/2-30):0],duration:600})}}
 function wmMissSheet(){var K=WM.K;if(!K)return;var miss=K.list.filter(function(o){return !o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)});
  wmSheet('<div class="grab"></div><div class="hd"><b>أشغال بلا موقع محفوظ ('+miss.length+')</b><button class="wm-ib x" data-act="wmclose" aria-label="إغلاق">'+WMI.x+'</button></div>'+
