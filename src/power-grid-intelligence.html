@@ -1757,7 +1757,7 @@ function rpRows(ek){
   if(RP.from&&(f.date||'')<RP.from)return false;
   if(RP.to&&(f.date||'')>RP.to)return false;
   if(RP.cons&&(f.consultant||'غير محدد')!==RP.cons)return false;
-  return true}).sort(function(a,b){return (a.date||'')<(b.date||'')?-1:(a.date||'')>(b.date||'')?1:0});
+  return true}).sort(function(a,b){var x=+a.xRow||0,y=+b.xRow||0;if(x&&y&&x!==y)return x-y;if(!!x!==!!y)return x?-1:1;return (a.date||'')<(b.date||'')?-1:(a.date||'')>(b.date||'')?1:0}); /* same order as the Excel sheet, top to bottom; faults not from Excel after them by date (user, 08-12-2026) */
 }
 function consOrder(list){
  var pri=['سعود كونسلت','الصخرة المشرفة'];
@@ -1771,7 +1771,7 @@ function buildReport(ek){
   L.push('🔷 🔷 تقرير أعطال الجهد المتوسط ('+nz(RP.area,'')+') 🔷','','📅 التاريخ: '+todayStr()+' | الإجمالي: '+rows.length,'');
   rows.forEach(function(f,n){
    var iso=one(f.isoPoints);if(iso&&iso.charAt(0)!=='(')iso='('+iso+')';
-   L.push(kc(n+1)+' '+nz(f.contractor,'لم يُسلَّم لمقاول'),'• رئيسية: '+nz(f.feederNo),'• نقاط العزل: '+nz(iso),'• وصف العطل: '+nz(f.desc||f.type),'• رقم المهمة: '+nz(f.taskNo),'• التاريخ: '+nz(f.date),'• الإجراء: '+nz(f.actions),'• الاستشاري: '+nz(f.consultant,'غير محدد'),'• وقت الانتهاء: '+nz(f.remaining||f.repairTime||f.endTime),'');
+   L.push(kc(n+1)+' '+nz(f.contractor,'لم يُسلَّم لمقاول'),'• رئيسية: '+nz(f.feederNo),'• نقاط العزل: '+nz(iso),'• وصف العطل: '+nz(f.desc||f.type),'• رقم المهمة: '+nz(f.taskNo),'• التاريخ: '+nz(f.date),'• الإجراء: '+(f.contractor?nz(f.actions):'يحتاج تحديد'),'• الاستشاري: '+nz(f.consultant,'غير محدد'),'• وقت الانتهاء: '+nz(f.remaining||f.repairTime||f.endTime),'');
   });
   return L.join('\n').replace(/\n+$/,'');
  }
@@ -1783,7 +1783,7 @@ function buildReport(ek){
   L.push('🔶 *تقرير اعطال الجهد المنخفض*🔶','','*◽ الاستشاري* : '+c,'','◽ *عدد الأعطال ( '+fs.length+' )*','','__________________','');
   ord.forEach(function(k){
    L.push('*▫️ المقاول : '+k+' *','','عدد الأعطال : ( '+bc[k].length+' )','');
-   bc[k].forEach(function(f,n){L.push(kc(n+1),'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ : '+nz(f.date),'الإجراء الحالي : '+nz(f.actions,'لا يوجد'),'')});
+   bc[k].forEach(function(f,n){L.push(kc(n+1),'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ : '+nz(f.date),'الإجراء الحالي : '+(f.contractor?nz(f.actions,'لا يوجد'):'يحتاج تحديد'),'')}); /* no contractor -> يحتاج تحديد (user, 08-12-2026) */
    L.push('___________________','');
   });
  });
@@ -1853,7 +1853,7 @@ function planImport(ek,aoa){
   var st=nd(g('stationNo')).replace(/\s+/g,''),xd=xDate(map.date!=null?row[map.date]:'');
   var iso=!hv?'':map.iso.map(function(ci){return nd(row[ci]==null?'':row[ci]).toString().trim()}).filter(Boolean).join(' - ');
   var tk=nd(g('taskNo')||g('faultNo')).replace(/\s+/g,'');
-  var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor')};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
+  var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor'),xRow:r+1};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
   if(!hv&&map.kashf!=null&&map.seq!=null&&map.subscription!=null){var z_=nd(g('subscription')),k_=nd(g('kashf')),q_=nd(g('seq'));/* company layout: المنطقه + الكشف + التسلسل are three columns of one subscription number (zone/kashf/seq, e.g. 776/66/52) */if(/^\d{1,4}$/.test(z_)&&/^\d{1,3}$/.test(k_)&&/^\d{1,3}$/.test(q_))d.subscription=z_+'/'+(k_.length<2?'0'+k_:k_)+'/'+(q_.length<2?'0'+q_:q_)}
   var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name;
   if(!tk&&!st&&!d.feederNo&&!d.desc&&!d.actions)continue;
@@ -1878,7 +1878,7 @@ function planImport(ek,aoa){
     var ch=[];['actions','contractor','desc','isoPoints','feederNo','subscription','date','remaining','ada','direction'].forEach(function(k){if(d[k]&&!(k==='date'&&it.noDate)&&norm(String(ex[k]||'')).replace(/\s+/g,' ')!==norm(String(d[k])).replace(/\s+/g,' '))ch.push(k)});
     if(!isOpen(ex)){ch.push('status');d.status='تحت المعالجة'}
     if(ch.length){it.state='upd';it.ex=ex;it.ch=ch;it.notes=['تحديث: '+ch.map(function(k){return({actions:'الإجراء',contractor:'المقاول',desc:'الوصف',isoPoints:'نقاط العزل',feederNo:'الرئيسية',subscription:'الاشتراك',date:'التاريخ',remaining:'الوقت المتبقي',ada:'ADA',direction:'الاتجاه',status:'إعادة فتح (عاد للملف)'})[k]}).join('، ')]}
-    else if(ex.source==='chat'){it.state='upd';it.ex=ex;it.ch=[];it.notes=['مسجل من الشات، يُربط بملف Excel']}else{it.state='skip';it.notes=['موجود ولا تغيير']}
+    else if(ex.source==='chat'){it.state='upd';it.ex=ex;it.ch=[];it.notes=['مسجل من الشات، يُربط بملف Excel']}else{it.state='skip';it.notes=['موجود ولا تغيير'];if(+ex.xRow!==d.xRow){it.xr=1;it.ex=ex}}
    }
   }
   var stt=g('status');d.status=STATUSES.indexOf(stt)>=0?stt:'تحت المعالجة';
@@ -1889,10 +1889,10 @@ function planImport(ek,aoa){
 }
 async function commitImport(ek,plan){
  var e=E[ek],n=0,u=0,bad=0;try{await refReady()}catch(x){}
- for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip')continue;
+ for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip'){if(it.xr&&it.ex){try{await db.doc(e.coll+'/'+it.ex._id).update({xRow:it.d.xRow})}catch(x){}}continue} /* keep the sheet row for the report order, silently */
   try{
    if(it.state==='upd'){
-    var p={updatedAt:now(),updatedBy:uid||''};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
+    var p={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
     await db.doc(e.coll+'/'+it.ex._id).update(p);u++;
    }else{
     var data=Object.assign({},it.d),od=await locDistrict(data,ek==='hv');if(od)data.district=od;
@@ -2076,10 +2076,10 @@ function syncCount(P){var n=0;['lv','hv'].forEach(function(k){(P[k].plan.items||
 function renderSync(sheets,ms){
  var out=$('#im_out'),P=planSync(sheets);
  IMPS={sync:P};
- var n=syncCount(P);
+ var n=syncCount(P),ord=0;['lv','hv'].forEach(function(k){(P[k].plan.items||[]).forEach(function(i){if(i.xr)ord++})});
  out.innerHTML='<div class="cnt">قُرئ الملف في '+(ms/1000).toFixed(1)+' ث</div>'+planHtml('lv',P.lv.plan,P.lv.close)+planHtml('hv',P.hv.plan,P.hv.close)+
   '<div class="box warn">لا يُحذف أي عطل. العطل الذي لم يعد في الملف تتغير حالته إلى «تمت المعالجة» فقط، ويبقى في السجل. لا يُكتب أي موقع من الملف.</div>'+
-  (n?'<div class="ft"><button class="btn pri" data-act="sync-go">اعتماد التحديث ('+n+')</button></div>':'<div class="cnt">لا يوجد تغيير — البرنامج مطابق للملف.</div>');
+  (n?'<div class="ft"><button class="btn pri" data-act="sync-go">اعتماد التحديث ('+n+')</button></div>':ord?'<div class="cnt">لا يوجد تغيير في الأعطال. ترتيب الصفوف في الملف تغيّر.</div><div class="ft"><button class="btn pri" data-act="sync-go">حفظ ترتيب الملف</button></div>':'<div class="cnt">لا يوجد تغيير — البرنامج مطابق للملف.</div>');
 }
 async function commitSync(){
  var P=IMPS.sync,r={n:0,u:0,c:0,bad:0},t0=Date.now();
