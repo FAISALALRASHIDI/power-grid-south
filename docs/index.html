@@ -2538,6 +2538,7 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
  if(!WM.map||!WM.ready)return;
  Object.keys(WM.mk||{}).forEach(function(k){WM.mk[k].mk.remove()});WM.mk={};(WM.mk2||[]).forEach(function(x){x.remove()});WM.mk2=[];
  var addIso=function(o,no,pos,off){var e=wmIsoEl(o,no,off);WM.mk2.push(new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map))};
+ var stk={}; /* pins on the same spot (two faults on one feeder) are fanned out so none hides another (user, 08-12-2026) */
  vis.forEach(function(o){var on=WM.selId===o.f._id,pos=o.p;
   if(WM.typ==='hv'&&o.t==='hv'){
    if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
@@ -2545,7 +2546,8 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
    pos=wmFeederPos(o);var fdp=!!pos;if(!pos){if(iso.length)return;pos=o.p}}
   var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
   if(WM.typ==='hv'&&o.t==='hv'&&fdp)el.insertAdjacentHTML('beforeend','<span class="wm-isl">فيدر '+esc(o.f.feederNo)+'</span>'); /* feeder pin labelled so it is told apart from the isolation points (user, 08-12-2026) */
-  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
+  var sk=(+pos[0]).toFixed(5)+','+(+pos[1]).toFixed(5),si=stk[sk]=(stk[sk]||0)+1,dx=si===1?0:(si%2?-1:1)*Math.floor(si/2)*30;
+  WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom',offset:[dx,0]}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
 }
@@ -2553,7 +2555,7 @@ function wmKm(a,b){var r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,x=Math.
 function wmLines(vis){var m=WM.map;if(!m||!WM.ready||!m.getSource('wm_ln'))return;var L=[],P=[],K=WM.K;
  var pp=function(o){return (WM.typ==='hv'&&o.t==='hv'&&!o.off&&wmFeederPos(o))||o.p}; /* in «المتوسط» the contractor lines join the feeder pins as shown (user, 07-12-2026) */
  if(WM.ln){var by={};vis.forEach(function(o){(by[o.con]=by[o.con]||[]).push(o)});
-  Object.keys(by).forEach(function(c){var A=by[c].slice();if(A.length<2)return;A.sort(function(a,b){return pp(a)[1]-pp(b)[1]});var path=[A.shift()];
+  Object.keys(by).forEach(function(c){var A=by[c].slice();if(A.length<2||c==='غير محدد')return; /* faults with no contractor are not a contractor: never chained to each other (user, 08-12-2026) */A.sort(function(a,b){return pp(a)[1]-pp(b)[1]});var path=[A.shift()];
    while(A.length){var last=path[path.length-1],bi=0,bd=1e9;A.forEach(function(o,i){var d=wmKm(pp(last),pp(o));if(d<bd){bd=d;bi=i}});path.push(A.splice(bi,1)[0])}
    for(var i=0;i+1<path.length;i++){var a=pp(path[i]),b=pp(path[i+1]),d=wmKm(a,b),pr={c:K.col[c],t:d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم'};
     L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[a[1],a[0]],[b[1],b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(a[1]+b[1])/2,(a[0]+b[0])/2]}})}})}
