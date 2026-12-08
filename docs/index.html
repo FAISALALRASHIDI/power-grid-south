@@ -1824,7 +1824,7 @@ function rpRows(ek){
   if(RP.from&&(f.date||'')<RP.from)return false;
   if(RP.to&&(f.date||'')>RP.to)return false;
   if(RP.cons&&(f.consultant||'غير محدد')!==RP.cons)return false;
-  return true}).sort(function(a,b){return (a.date||'')<(b.date||'')?-1:(a.date||'')>(b.date||'')?1:0});
+  return true}).sort(function(a,b){var x=+a.xRow||0,y=+b.xRow||0;if(x&&y&&x!==y)return x-y;if(!!x!==!!y)return x?-1:1;return (a.date||'')<(b.date||'')?-1:(a.date||'')>(b.date||'')?1:0}); /* same order as the Excel sheet, top to bottom; faults not from Excel after them by date (user, 08-12-2026) */
 }
 function consOrder(list){
  var pri=['سعود كونسلت','الصخرة المشرفة'];
@@ -1838,7 +1838,7 @@ function buildReport(ek){
   L.push('🔷 🔷 تقرير أعطال الجهد المتوسط ('+nz(RP.area,'')+') 🔷','','📅 التاريخ: '+todayStr()+' | الإجمالي: '+rows.length,'');
   rows.forEach(function(f,n){
    var iso=one(f.isoPoints);if(iso&&iso.charAt(0)!=='(')iso='('+iso+')';
-   L.push(kc(n+1)+' '+nz(f.contractor,'لم يُسلَّم لمقاول'),'• رئيسية: '+nz(f.feederNo),'• نقاط العزل: '+nz(iso),'• وصف العطل: '+nz(f.desc||f.type),'• رقم المهمة: '+nz(f.taskNo),'• التاريخ: '+nz(f.date),'• الإجراء: '+nz(f.actions),'• الاستشاري: '+nz(f.consultant,'غير محدد'),'• وقت الانتهاء: '+nz(f.remaining||f.repairTime||f.endTime),'');
+   L.push(kc(n+1)+' '+nz(f.contractor,'لم يُسلَّم لمقاول'),'• رئيسية: '+nz(f.feederNo),'• نقاط العزل: '+nz(iso),'• وصف العطل: '+nz(f.desc||f.type),'• رقم المهمة: '+nz(f.taskNo),'• التاريخ: '+nz(f.date),'• الإجراء: '+(f.contractor?nz(f.actions):'يحتاج تحديد'),'• الاستشاري: '+nz(f.consultant,'غير محدد'),'• وقت الانتهاء: '+nz(f.remaining||f.repairTime||f.endTime),'');
   });
   return L.join('\n').replace(/\n+$/,'');
  }
@@ -1850,7 +1850,7 @@ function buildReport(ek){
   L.push('🔶 *تقرير اعطال الجهد المنخفض*🔶','','*◽ الاستشاري* : '+c,'','◽ *عدد الأعطال ( '+fs.length+' )*','','__________________','');
   ord.forEach(function(k){
    L.push('*▫️ المقاول : '+k+' *','','عدد الأعطال : ( '+bc[k].length+' )','');
-   bc[k].forEach(function(f,n){L.push(kc(n+1),'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ : '+nz(f.date),'الإجراء الحالي : '+nz(f.actions,'لا يوجد'),'')});
+   bc[k].forEach(function(f,n){L.push(kc(n+1),'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ : '+nz(f.date),'الإجراء الحالي : '+(f.contractor?nz(f.actions,'لا يوجد'):'يحتاج تحديد'),'')}); /* no contractor -> يحتاج تحديد (user, 08-12-2026) */
    L.push('___________________','');
   });
  });
@@ -1920,7 +1920,7 @@ function planImport(ek,aoa){
   var st=nd(g('stationNo')).replace(/\s+/g,''),xd=xDate(map.date!=null?row[map.date]:'');
   var iso=!hv?'':map.iso.map(function(ci){return nd(row[ci]==null?'':row[ci]).toString().trim()}).filter(Boolean).join(' - ');
   var tk=nd(g('taskNo')||g('faultNo')).replace(/\s+/g,'');
-  var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor')};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
+  var d={stationNo:st,subscription:nd(g('subscription')),feederNo:nd(g('feederNo')),isoPoints:iso,desc:g('desc'),taskNo:tk,faultNo:nd(g('faultNo')||tk),date:xd.d,actions:g('actions'),contractor:g('contractor'),xRow:r+1};if(hv){d.remaining=g('remaining');d.ada=g('ada');d.direction=g('direction')}
   if(!hv&&map.kashf!=null&&map.seq!=null&&map.subscription!=null){var z_=nd(g('subscription')),k_=nd(g('kashf')),q_=nd(g('seq'));/* company layout: المنطقه + الكشف + التسلسل are three columns of one subscription number (zone/kashf/seq, e.g. 776/66/52) */if(/^\d{1,4}$/.test(z_)&&/^\d{1,3}$/.test(k_)&&/^\d{1,3}$/.test(q_))d.subscription=z_+'/'+(k_.length<2?'0'+k_:k_)+'/'+(q_.length<2?'0'+q_:q_)}
   var cn=norm(d.contractor).replace(/\s+/g,''),rc=S.contractors.filter(function(c){return norm(c.name).replace(/\s+/g,'')===cn})[0];if(rc)d.contractor=rc.name;
   if(!tk&&!st&&!d.feederNo&&!d.desc&&!d.actions)continue;
@@ -1945,7 +1945,7 @@ function planImport(ek,aoa){
     var ch=[];['actions','contractor','desc','isoPoints','feederNo','subscription','date','remaining','ada','direction'].forEach(function(k){if(d[k]&&!(k==='date'&&it.noDate)&&norm(String(ex[k]||'')).replace(/\s+/g,' ')!==norm(String(d[k])).replace(/\s+/g,' '))ch.push(k)});
     if(!isOpen(ex)){ch.push('status');d.status='تحت المعالجة'}
     if(ch.length){it.state='upd';it.ex=ex;it.ch=ch;it.notes=['تحديث: '+ch.map(function(k){return({actions:'الإجراء',contractor:'المقاول',desc:'الوصف',isoPoints:'نقاط العزل',feederNo:'الرئيسية',subscription:'الاشتراك',date:'التاريخ',remaining:'الوقت المتبقي',ada:'ADA',direction:'الاتجاه',status:'إعادة فتح (عاد للملف)'})[k]}).join('، ')]}
-    else if(ex.source==='chat'){it.state='upd';it.ex=ex;it.ch=[];it.notes=['مسجل من الشات، يُربط بملف Excel']}else{it.state='skip';it.notes=['موجود ولا تغيير']}
+    else if(ex.source==='chat'){it.state='upd';it.ex=ex;it.ch=[];it.notes=['مسجل من الشات، يُربط بملف Excel']}else{it.state='skip';it.notes=['موجود ولا تغيير'];if(+ex.xRow!==d.xRow){it.xr=1;it.ex=ex}}
    }
   }
   var stt=g('status');d.status=STATUSES.indexOf(stt)>=0?stt:'تحت المعالجة';
@@ -1956,10 +1956,10 @@ function planImport(ek,aoa){
 }
 async function commitImport(ek,plan){
  var e=E[ek],n=0,u=0,bad=0;try{await refReady()}catch(x){}
- for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip')continue;
+ for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip'){if(it.xr&&it.ex){try{await db.doc(e.coll+'/'+it.ex._id).update({xRow:it.d.xRow})}catch(x){}}continue} /* keep the sheet row for the report order, silently */
   try{
    if(it.state==='upd'){
-    var p={updatedAt:now(),updatedBy:uid||''};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
+    var p={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
     await db.doc(e.coll+'/'+it.ex._id).update(p);u++;
    }else{
     var data=Object.assign({},it.d),od=await locDistrict(data,ek==='hv');if(od)data.district=od;
@@ -2143,10 +2143,10 @@ function syncCount(P){var n=0;['lv','hv'].forEach(function(k){(P[k].plan.items||
 function renderSync(sheets,ms){
  var out=$('#im_out'),P=planSync(sheets);
  IMPS={sync:P};
- var n=syncCount(P);
+ var n=syncCount(P),ord=0;['lv','hv'].forEach(function(k){(P[k].plan.items||[]).forEach(function(i){if(i.xr)ord++})});
  out.innerHTML='<div class="cnt">قُرئ الملف في '+(ms/1000).toFixed(1)+' ث</div>'+planHtml('lv',P.lv.plan,P.lv.close)+planHtml('hv',P.hv.plan,P.hv.close)+
   '<div class="box warn">لا يُحذف أي عطل. العطل الذي لم يعد في الملف تتغير حالته إلى «تمت المعالجة» فقط، ويبقى في السجل. لا يُكتب أي موقع من الملف.</div>'+
-  (n?'<div class="ft"><button class="btn pri" data-act="sync-go">اعتماد التحديث ('+n+')</button></div>':'<div class="cnt">لا يوجد تغيير — البرنامج مطابق للملف.</div>');
+  (n?'<div class="ft"><button class="btn pri" data-act="sync-go">اعتماد التحديث ('+n+')</button></div>':ord?'<div class="cnt">لا يوجد تغيير في الأعطال. ترتيب الصفوف في الملف تغيّر.</div><div class="ft"><button class="btn pri" data-act="sync-go">حفظ ترتيب الملف</button></div>':'<div class="cnt">لا يوجد تغيير — البرنامج مطابق للملف.</div>');
 }
 async function commitSync(){
  var P=IMPS.sync,r={n:0,u:0,c:0,bad:0},t0=Date.now();
@@ -2328,7 +2328,9 @@ function renderReports(){
 function dmy(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'-'+m[2]+'-'+m[1]:(d||'لا يوجد')}
 function coOpen(){var by={};['lv','hv'].forEach(function(ek){S[ek].filter(isOpen).forEach(function(f){var k=(f.contractor||'').trim()||'لم يُسلَّم لمقاول';var n=norm(k).replace(/\s+/g,'');var b=by[n]=by[n]||{name:k,lv:[],hv:[]};b[ek].push(f)})});
  Object.keys(by).forEach(function(n){['lv','hv'].forEach(function(ek){by[n][ek].sort(function(a,b){return (a.date||'')<(b.date||'')?-1:1})})});return by}
-function buildCoReport(b,withAct){var act=function(f){return withAct?nz(f.actions):''};
+function buildCoReport(b,withAct,kind){var act=function(f){return withAct?nz(f.actions):''}; /* kind: '' both, 'lv' or 'hv' only (user, 08-12-2026) */
+ if(kind)b={name:b.name,lv:kind==='lv'?b.lv:[],hv:kind==='hv'?b.hv:[]};
+ if(!b.lv.length&&!b.hv.length)return 'لا توجد أعطال '+(kind==='lv'?'منخفض':'متوسط')+' قائمة لـ'+b.name+'.';
  var L=['تحديث للاعطال القائمة ⚠️','اعطال '+b.name+'  :','عدد الأعطال : ( '+(b.lv.length+b.hv.length)+' )'];
  if(b.lv.length){L.push('','اعطال المنخفض','');b.lv.forEach(function(f,i){L.push(kc(i+1)+'رقم المحطة : '+nz(f.stationNo),'تاريخ البلاغ '+dmy(f.date),'الإجراء الحالي : '+act(f),'')})}
  if(b.hv.length){L.push(b.lv.length?'':'' ,'اعطال المتوسط','');b.hv.forEach(function(f,i){L.push(kc(i+1)+'رقم  الفيدر  '+nz(f.feederNo),'تاريخ البلاغ '+dmy(f.date),'الإجراء الحالي : '+act(f),'')})}
@@ -2367,12 +2369,13 @@ function openCoReport(pre){
  var sel=pre&&by[pre]?pre:keys[0];
  openModal('<header><div><h1>تقرير المقاولين</h1><p id="rp_n"></p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
   '<div class="fg"><label class="full"><span>المقاول</span><select id="rp_co">'+keys.map(function(k){var b=by[k];return '<option value="'+esc(k)+'"'+(k===sel?' selected':'')+'>'+esc(b.name)+' — '+(b.lv.length+b.hv.length)+' عطل (منخفض '+b.lv.length+' · متوسط '+b.hv.length+')</option>'}).join('')+'</select></label>'+
+  '<label class="full"><span>نوع الأعطال</span><select id="rp_k"><option value="">المنخفض والمتوسط معاً</option><option value="lv">المنخفض فقط</option><option value="hv">المتوسط فقط</option></select></label>'+
   '<label class="full"><input type="checkbox" id="rp_ac"> <span style="display:inline">تعبئة «الإجراء الحالي» من البرنامج (اتركه فارغاً لينتظر رد المقاول)</span></label>'+
   '<label class="full"><span>نص التقرير (يمكنك تعديله قبل النسخ)</span><textarea id="rp_x" class="rpt" dir="rtl" rows="16"></textarea></label></div>'+
   '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>');
  $('#rp_ac').addEventListener('change',function(){gen()});
- var gen=function(){var b=by[$('#rp_co').value],tx=buildCoReport(b,$('#rp_ac').checked);$('#rp_x').value=tx;$('#rp_n').textContent=b.name+': '+(b.lv.length+b.hv.length)+' عطل قائم';$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx)};
- $('#rp_co').addEventListener('change',gen);
+ var gen=function(){var b=by[$('#rp_co').value],k=$('#rp_k').value,tx=buildCoReport(b,$('#rp_ac').checked,k),cnt=k==='lv'?b.lv.length:k==='hv'?b.hv.length:b.lv.length+b.hv.length;$('#rp_x').value=tx;$('#rp_n').textContent=b.name+': '+cnt+' عطل قائم'+(k==='lv'?' (منخفض)':k==='hv'?' (متوسط)':'');$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx)};
+ $('#rp_co').addEventListener('change',gen);$('#rp_k').addEventListener('change',gen);
  $('#rp_x').addEventListener('input',function(){$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent($('#rp_x').value)});
  $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ، الصقه في قروب المقاول'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
  gen();
@@ -2539,8 +2542,9 @@ function updateMap(){if(view!=='map')return;var note=$('#wm_note');
   if(WM.typ==='hv'&&o.t==='hv'){
    if(o.off){addIso(o,o.from||o.f.feederNo,o.p,true);return}
    var nums=String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean),iso=[];nums.forEach(function(n){var g=geoNo(n);if(g){iso.push([n,g]);addIso(o,n,g,false)}});
-   pos=wmFeederPos(o);if(!pos){if(iso.length)return;pos=o.p}}
+   pos=wmFeederPos(o);var fdp=!!pos;if(!pos){if(iso.length)return;pos=o.p}}
   var el=wmPinEl(o,on);if(on)el.style.zIndex='5';
+  if(WM.typ==='hv'&&o.t==='hv'&&fdp)el.insertAdjacentHTML('beforeend','<span class="wm-isl">فيدر '+esc(o.f.feederNo)+'</span>'); /* feeder pin labelled so it is told apart from the isolation points (user, 08-12-2026) */
   WM.mk[o.f._id]={mk:new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([pos[1],pos[0]]).addTo(WM.map),el:el,o:o}});
  wmLines(vis);
  if(!WM.fitted||WM.lastSel!==WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)){wmFit(vis);WM.lastSel=WM.sel+'|'+WM.typ+'|'+(WM.old?1:0)}
@@ -2572,6 +2576,10 @@ function wmShow(o){var K=WM.K,f=o.f,hv=o.t==='hv',c=K.col[o.con];
  wmSheet('<div class="grab"></div><div class="hd"><i class="wm-dot" style="background:'+c+'"></i><b>'+esc(o.con)+'</b><span class="tg">'+(hv?'جهد متوسط':'جهد منخفض')+'</span><button class="wm-ib x" data-act="wmclose" aria-label="إغلاق">'+WMI.x+'</button></div>'+
   '<div class="wm-kv">'+kv.map(function(r){return '<span>'+r[0]+'</span><span>'+r[1]+'</span>'}).join('')+'</div>'+
   '<div class="acts"><button class="p" data-open="'+o.t+'|'+esc(f._id)+'">فتح السجل</button>'+(g?'<a href="'+esc(g)+'" target="_blank" rel="noopener">Google Maps</a>':(canWrite?'<button data-act="wmadd:'+o.t+'|'+esc(f._id)+'">إضافة موقع</button>':''))+'</div>','pin');
+ var fp0=WM.typ==='hv'&&hv&&!o.off&&wmFeederPos(o);
+ if(fp0&&WM.map){var pts=[fp0];String(f.isoPoints||'').split(/[^0-9]+/).filter(Boolean).forEach(function(n){var g=geoNo(n);if(g)pts.push(g)});if(pts.length===1&&o.p)pts.push(o.p);
+  if(pts.length>1){var sh0=$('#wm_sheet'),sm0=window.innerWidth<900,la=pts.map(function(q){return q[0]}),lo=pts.map(function(q){return q[1]});
+   WM.map.fitBounds([[Math.min.apply(null,lo),Math.min.apply(null,la)],[Math.max.apply(null,lo),Math.max.apply(null,la)]],{padding:sm0?{top:90,bottom:Math.min(window.innerHeight*0.55,(sh0?sh0.offsetHeight:0)+40),left:40,right:40}:{top:110,bottom:60,left:80,right:400},maxZoom:16.5,duration:600});return}} /* «المتوسط»: zoom out enough to show the feeder with its isolation points (user, 08-12-2026) */
  if(o.p&&WM.map){var sh=$('#wm_sheet'),sm=window.innerWidth<900;WM.map.easeTo({center:[o.p[1],o.p[0]],zoom:Math.max(WM.map.getZoom(),15.5),offset:[0,sm?-Math.max(0,(sh?sh.offsetHeight:0)/2-30):0],duration:600})}}
 function wmMissSheet(){var K=WM.K;if(!K)return;var miss=K.list.filter(function(o){return !o.p&&(!WM.sel||o.con===WM.sel)&&(!WM.typ||o.t===WM.typ)});
  wmSheet('<div class="grab"></div><div class="hd"><b>أشغال بلا موقع محفوظ ('+miss.length+')</b><button class="wm-ib x" data-act="wmclose" aria-label="إغلاق">'+WMI.x+'</button></div>'+
