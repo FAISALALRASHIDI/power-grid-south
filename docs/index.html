@@ -113,6 +113,7 @@ h2{font-size:14px;margin:0;font-weight:600}
 .pn>header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
 .pn>header small{color:var(--muted);font-size:12px}
 .empty{color:var(--muted);padding:18px 4px;text-align:center;font-size:13px}
+.mt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.mt-c{display:flex;flex-direction:column;gap:8px}.mt-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.mt-n{color:var(--muted);font-size:13px;overflow-wrap:anywhere}.mt-t{display:flex;flex-wrap:wrap;gap:6px}.mt-t img{width:76px;height:76px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}.mt-f{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.mt-pv{position:relative}.mt-pv .x{position:absolute;top:2px;left:2px;padding:2px;background:var(--panel)}.mt-big{text-align:center}.mt-big img{max-width:100%;max-height:75vh;border-radius:6px}
 
 .mc{display:flex;gap:5px;height:190px}
 .mcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -598,7 +599,7 @@ function refresh(){
  }
 }
 function render(){renderNav();recompute();
- if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='faultdocs'||view==='equipment'||view==='materials'||view==='programs')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
+ if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='materials')renderMaterials();else if(view==='faultdocs'||view==='equipment'||view==='programs')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
@@ -2205,6 +2206,58 @@ function kmlCard(){var H='<div class="pn"><header><h2>'+ic('pin',18)+' خريط�
 function mapCard(){var K=REFst==='ok'?kmlData():null,w=K?K.list.filter(function(o){return o.p}).length:0;return '<div class="pn"><header><h2>'+ic('pin',18)+' خريطة الأعمال</h2></header><div class="cnt">مواقع الأشغال القائمة على خريطة جنوب الرياض حسب المقاول، وتتحدث وحدها مع كل تحديث.</div>'+(K?'<div class="kp2"><div class="k blue"><small>على الخريطة</small><b>'+w+'</b></div><div class="k"><small>بلا موقع محفوظ</small><b>'+(K.list.length-w)+'</b></div></div>':'')+'<div class="ft"><button class="btn pri" data-nav="map">'+ic('pin',15)+'فتح الخريطة</button></div></div>'}
 /* new sections, contents to be defined by the user (user, 07-12-2026) */
 function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين',programs:'البرامج والاعتمادات'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
+/* ---------- مواد المقاولين: اختيار المقاول + صور المواد المستلمة (user, 08-12-2026) ---------- */
+var MAT=null,MATF='',MATERR='';
+function matCos(){return (S.contractors||[]).map(function(c){return String(c.name||'').trim()}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'ar')})}
+async function matLoad(){MATERR='';try{var sn=await db.collection('materials').orderBy('createdAt','desc').limit(80).get();MAT=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){MAT=MAT||[];MATERR=(e&&(e.message||e.code))||'error'}if(view==='materials')renderMaterials()}
+function renderMaterials(){
+ if(MAT===null&&db){$('#main').innerHTML='<div class="ph"><div><h1>مواد المقاولين</h1><p>جارٍ التحميل…</p></div></div>';matLoad();return}
+ var L=(MAT||[]).filter(function(x){return !MATF||x.contractor===MATF}),cos=matCos();
+ (MAT||[]).forEach(function(x){if(x.contractor&&cos.indexOf(x.contractor)<0)cos.push(x.contractor)});
+ $('#main').innerHTML='<div class="ph"><div><h1>مواد المقاولين</h1><p>صور المواد التي استلمها كل مقاول · '+L.length+' سجل</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+  '<select id="mt_f" class="btn" aria-label="تصفية حسب المقاول"><option value="">كل المقاولين</option>'+cos.map(function(c){return '<option'+(c===MATF?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select>'+
+  (canWrite?'<button class="btn pri" id="mt_add">'+ic('plus')+' إضافة مواد</button>':'')+'</div></div>'+
+  (MATERR?'<div class="box bad">تعذّر التحميل: '+esc(MATERR)+'</div>':'')+
+  (L.length?'<div class="mt-g">'+L.map(function(x){var ph=x.photos||[];return '<div class="pn mt-c"><div class="mt-h"><b>'+esc(x.contractor)+'</b><span class="mono">'+esc(dmy(x.date))+'</span></div>'+
+   (x.note?'<div class="mt-n">'+esc(x.note)+'</div>':'')+
+   '<div class="mt-t">'+ph.map(function(u,i){return /^data:image\//.test(u)?'<img src="'+u+'" alt="صورة '+(i+1)+'" data-mt="'+esc(x._id)+'|'+i+'">':''}).join('')+'</div>'+
+   '<div class="mt-f"><span>'+ph.length+' صورة</span>'+(isAdmin?'<button class="btn" data-mtdel="'+esc(x._id)+'">حذف</button>':'')+'</div></div>'}).join('')+'</div>'
+   :'<div class="pn"><div class="empty">لا توجد سجلات بعد'+(canWrite?'. اضغط «إضافة مواد» واختر المقاول وارفع صور المواد.':'.')+'</div></div>');
+ $('#mt_f').onchange=function(){MATF=this.value;renderMaterials()};
+ if($('#mt_add'))$('#mt_add').onclick=openMatAdd;
+ $('#main').querySelectorAll('[data-mt]').forEach(function(im){im.onclick=function(){var p=im.dataset.mt.split('|'),x=(MAT||[]).find(function(r){return r._id===p[0]});if(!x)return;
+  openModal('<header><div><h1>'+esc(x.contractor)+'</h1><p>'+esc(dmy(x.date))+' · صورة '+(+p[1]+1)+' من '+x.photos.length+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header><div class="mt-big"><img src="'+x.photos[+p[1]]+'" alt=""></div>')}});
+ $('#main').querySelectorAll('[data-mtdel]').forEach(function(b){b.onclick=function(){var id=b.dataset.mtdel;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد الحذف';b.classList.add('pri');return}
+  b.disabled=true;db.doc('materials/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){MAT=MAT.filter(function(r){return r._id!==id});logOp('حذف',{one:'مواد مقاول'},id);toast('تم الحذف');renderMaterials()}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
+}
+function matShrink(file,max,q){return new Promise(function(res,rej){var fr=new FileReader();fr.onerror=function(){rej(new Error('تعذّرت قراءة الصورة'))};fr.onload=function(){var im=new Image();im.onerror=function(){rej(new Error('الملف ليس صورة صالحة'))};im.onload=function(){
+ var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.src=fr.result};fr.readAsDataURL(file)})}
+function openMatAdd(){var cos=matCos(),P=[];
+ if(!cos.length){toast('أضف المقاولين أولاً من قسم المقاولين',1);return}
+ var t=new Date(),today=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
+ openModal('<header><div><h1>إضافة مواد مقاول</h1><p>اختر المقاول وارفع صور المواد التي أخذها</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label><span>المقاول</span><select id="mt_co"><option value="">— اختر المقاول —</option>'+cos.map(function(c){return '<option'+(c===MATF?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>'+
+  '<label><span>التاريخ</span><input type="date" id="mt_d" value="'+today+'"></label>'+
+  '<label class="full"><span>ملاحظة (اختياري)</span><input id="mt_n" placeholder="مثال: كيابل 4×185 — 30 متر"></label>'+
+  '<label class="full"><span>صور المواد (حتى 6 صور)</span><input type="file" id="mt_p" accept="image/*" multiple></label>'+
+  '<div class="full mt-t" id="mt_pv"></div></div>'+
+  '<div class="ft"><button class="btn pri" id="mt_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="mt_m"></div>');
+ var show=function(){$('#mt_pv').innerHTML=P.map(function(u,i){return '<span class="mt-pv"><img src="'+u+'" alt=""><button class="x" data-rm="'+i+'" aria-label="إزالة">'+ic('x')+'</button></span>'}).join('');
+  $('#mt_pv').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rm,1);show()}})};
+ $('#mt_p').onchange=async function(){var fs2=[].slice.call(this.files||[]),m=$('#mt_m');this.value='';
+  if(P.length+fs2.length>6){m.textContent='الحد 6 صور في السجل الواحد';fs2=fs2.slice(0,Math.max(0,6-P.length))}
+  m.textContent='جارٍ تجهيز الصور…';try{for(var i=0;i<fs2.length;i++)P.push(await matShrink(fs2[i],1280,0.7));m.textContent=''}catch(e){m.textContent=e.message}show()};
+ $('#mt_sv').onclick=async function(){var co=$('#mt_co').value,m=$('#mt_m'),b=this;
+  if(!co){m.textContent='اختر المقاول';return}if(!P.length){m.textContent='أضف صورة واحدة على الأقل';return}
+  var size=function(){return P.reduce(function(a,u){return a+u.length},0)};
+  if(size()>900000){m.textContent='جارٍ تصغير الصور…';for(var i=0;i<P.length;i++){var im=new Image();im.src=P[i];await new Promise(function(r){im.onload=r});var c=document.createElement('canvas'),k=Math.min(1,900/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);P[i]=c.toDataURL('image/jpeg',0.55)}}
+  if(size()>900000){m.textContent='الصور كبيرة جداً لسجل واحد، قسّمها على سجلين';return}
+  b.disabled=true;m.textContent='جارٍ الحفظ…';
+  try{var d={contractor:co,date:$('#mt_d').value||today,note:$('#mt_n').value.trim(),photos:P.slice(),createdAt:now(),createdBy:uid||''},id=db.collection('materials').doc().id;
+   await db.doc('materials/'+id).set(d);d._id=id;MAT=[d].concat(MAT||[]);logOp('إضافة',{one:'مواد مقاول'},co+' · '+P.length+' صورة');closeModal();toast('تم حفظ مواد '+co);renderMaterials()}
+  catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
+}
 function renderTrespass(){$('#main').innerHTML='<div class="ph"><div><h1>محاضر التعدي</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 function renderReports(){
  var card=function(ek,t,ic_){var all=S[ek],op=all.filter(isOpen);var cs={};op.forEach(function(f){var c=f.consultant||'غير محدد';cs[c]=(cs[c]||0)+1});
