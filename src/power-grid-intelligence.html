@@ -1895,6 +1895,10 @@ async function commitImport(ek,plan){
     var p={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
     await db.doc(e.coll+'/'+it.ex._id).update(p);u++;
    }else{
+    /* never add a second copy of a task: the on-screen list can be stale right after a previous update (user, 09-12-2026), so ask the database itself first */
+    var dq=null;try{var qs=await db.collection(e.coll).where('taskNo','==',String(it.d.taskNo)).get();qs.docs.forEach(function(q){if(!dq&&!q.data().deleted)dq=q})}catch(x){}
+    if(dq){var p2={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};['actions','contractor','desc','isoPoints','feederNo','subscription','remaining','ada','direction'].forEach(function(k){if(it.d[k])p2[k]=it.d[k]});
+     await db.doc(e.coll+'/'+dq.id).update(p2);u++;continue}
     var data=Object.assign({},it.d),od=await locDistrict(data,ek==='hv');if(od)data.district=od;
     var res=locRes(data,od);applyRes(data,res);
     if(it.srcC&&consList(false).indexOf(it.srcC)<0){data.consultant=it.srcC;data.consultantStatus='excel';data.consultantReason='استشاري سابق في ملف Excel، يبقى الموقع معه'}
