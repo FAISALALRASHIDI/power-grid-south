@@ -2198,11 +2198,16 @@ function openMatAdd(){var cos=matCos(),P=[];
 /* ---------- البرامج والاعتمادات: ملف PDF + عنوان + رقم مهمة، يُحفظ مقسّماً في قاعدة البيانات (user, 08-12-2026) ---------- */
 var PRG=null,PRGQ='',PRGERR='',PRGCH=700000;
 async function prgLoad(){PRGERR='';try{var sn=await db.collection('programs').orderBy('createdAt','desc').limit(300).get();PRG=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){PRG=PRG||[];PRGERR=(e&&(e.message||e.code))||'error'}if(view==='programs')renderPrograms()}
+/* PDF + Excel + صور (user, 09-12-2026) */
+var PRGMIME={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',heic:'image/heic',heif:'image/heif'};
+function prgExt(name){var m=/\.([a-z0-9]+)$/i.exec(String(name||''));return m?m[1].toLowerCase():''}
+function prgKind(x){var e=prgExt(x.name),t=String(x.mime||x.type||'');if(e==='pdf'||t==='application/pdf')return 'PDF';if(e==='xlsx'||e==='xls'||/sheet|excel/.test(t))return 'Excel';if(/^image\//.test(t)||/^(jpe?g|png|gif|webp|heic|heif)$/.test(e))return 'صورة';return x.parts?'PDF':''}
+function prgMime(x){return x.mime||PRGMIME[prgExt(x.name)]||'application/pdf'}
 function prgSize(n){return n>=1048576?(n/1048576).toFixed(1)+' م.ب':Math.max(1,Math.round(n/1024))+' ك.ب'}
 function renderPrograms(){
  if(PRG===null&&db){$('#main').innerHTML='<div class="ph"><div><h1>البرامج والاعتمادات</h1><p>جارٍ التحميل…</p></div></div>';prgLoad();return}
  var q=norm(PRGQ),L=(PRG||[]).filter(function(x){return !q||norm(String(x.taskNo||'')+' '+(x.title||'')).indexOf(q)>=0});
- $('#main').innerHTML='<div class="ph"><div><h1>البرامج والاعتمادات</h1><p>ملفات PDF مسجلة برقم المهمة والعنوان · '+(PRG||[]).length+' ملف</p></div>'+
+ $('#main').innerHTML='<div class="ph"><div><h1>البرامج والاعتمادات</h1><p>ملفات PDF وExcel وصور مسجلة برقم المهمة والعنوان · '+(PRG||[]).length+' ملف</p></div>'+
   (canWrite?'<button class="btn pri" id="pg_add">'+ic('plus')+' إضافة برنامج</button>':'')+'</div>'+
   '<div class="pn" style="margin-bottom:12px"><input id="pg_q" type="search" placeholder="ابحث برقم المهمة أو العنوان…" value="'+esc(PRGQ)+'" style="width:100%"></div>'+
   (PRGERR?'<div class="box bad">تعذّر التحميل: '+esc(PRGERR)+'</div>':'')+
@@ -2212,16 +2217,16 @@ function renderPrograms(){
  prgBind();
 }
 function prgList(L){return L.length?'<div class="tw"><table class="t"><thead><tr><th>رقم المهمة</th><th>العنوان</th><th>الملف</th><th>تاريخ الإضافة</th><th></th></tr></thead><tbody>'+
- L.map(function(x){return '<tr><td class="mono">'+esc(x.taskNo)+'</td><td>'+esc(x.title)+'</td><td class="mono" style="font-size:12px">'+esc(prgSize(x.size||0))+'</td><td class="mono">'+esc(fmtTs(x.createdAt).slice(0,10))+'</td><td style="white-space:nowrap"><button class="btn pri" data-pgo="'+esc(x._id)+'">فتح</button> <button class="btn" data-pgd="'+esc(x._id)+'">تحميل</button>'+(isAdmin?' <button class="btn" data-pgx="'+esc(x._id)+'">حذف</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'
- :'<div class="pn"><div class="empty">'+(PRGQ?'لا توجد نتائج لهذا البحث.':'لا توجد برامج بعد'+(canWrite?'. اضغط «إضافة برنامج» وارفع ملف PDF مع العنوان ورقم المهمة.':'.'))+'</div></div>'}
+ L.map(function(x){return '<tr><td class="mono">'+esc(x.taskNo)+'</td><td>'+esc(x.title)+'</td><td class="mono" style="font-size:12px">'+esc((prgKind(x)?prgKind(x)+' · ':'')+prgSize(x.size||0))+'</td><td class="mono">'+esc(fmtTs(x.createdAt).slice(0,10))+'</td><td style="white-space:nowrap"><button class="btn pri" data-pgo="'+esc(x._id)+'">فتح</button> <button class="btn" data-pgd="'+esc(x._id)+'">تحميل</button>'+(isAdmin?' <button class="btn" data-pgx="'+esc(x._id)+'">حذف</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'
+ :'<div class="pn"><div class="empty">'+(PRGQ?'لا توجد نتائج لهذا البحث.':'لا توجد برامج بعد'+(canWrite?'. اضغط «إضافة برنامج» وارفع الملف (PDF أو Excel أو صورة) مع العنوان ورقم المهمة.':'.'))+'</div></div>'}
 async function prgBlob(x){var sn=await db.collection('program_files').where('pid','==',x._id).get(),P=sn.docs.map(function(d){return d.data()}).sort(function(a,b){return a.part-b.part});
- if(P.length!==x.parts)throw new Error('الملف غير مكتمل');var b64s=P.map(function(p){return p.data}).join(''),bin=atob(b64s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:'application/pdf'})}
+ if(P.length!==x.parts)throw new Error('الملف غير مكتمل');var b64s=P.map(function(p){return p.data}).join(''),bin=atob(b64s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:prgMime(x)})}
 function prgBind(){
  var get=function(id){return (PRG||[]).find(function(r){return r._id===id})};
  $('#main').querySelectorAll('[data-pgo],[data-pgd]').forEach(function(b){b.onclick=async function(){var dl=!!b.dataset.pgd,x=get(b.dataset.pgo||b.dataset.pgd);if(!x)return;
   var w=dl?null:window.open('','_blank');var t0=b.textContent;b.disabled=true;b.textContent='جارٍ…';
   try{var bl=await prgBlob(x),url=URL.createObjectURL(bl);
-   if(dl){var a=document.createElement('a');a.href=url;a.download=(x.taskNo?x.taskNo+' - ':'')+(x.title||'برنامج')+'.pdf';document.body.appendChild(a);a.click();a.remove()}
+   if(dl){var a=document.createElement('a');a.href=url;a.download=(x.taskNo?x.taskNo+' - ':'')+(x.title||'برنامج')+'.'+(prgExt(x.name)||'pdf');document.body.appendChild(a);a.click();a.remove()}
    else if(w)w.location.href=url;else location.href=url;
    setTimeout(function(){URL.revokeObjectURL(url)},120000)}
   catch(e){if(w)w.close();toast('تعذّر فتح الملف: '+((e&&e.message)||''),1)}
@@ -2231,24 +2236,24 @@ function prgBind(){
   b.disabled=true;db.doc('programs/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){PRG=PRG.filter(function(r){return r._id!==id});logOp('حذف',{one:'برنامج'},id);toast('تم الحذف');renderPrograms()}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
 }
 function openPrgAdd(){var F=null;
- openModal('<header><div><h1>إضافة برنامج</h1><p>ملف PDF مع العنوان ورقم المهمة</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+ openModal('<header><div><h1>إضافة برنامج</h1><p>ملف PDF أو Excel أو صورة مع العنوان ورقم المهمة</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
   '<div class="fg"><label><span>رقم المهمة</span><input id="pg_t" inputmode="numeric" dir="ltr"></label>'+
   '<label><span>العنوان</span><input id="pg_n" placeholder="مثال: برنامج صيانة فيدر 8124"></label>'+
-  '<label class="full"><span>ملف PDF (حتى 15 م.ب)</span><input type="file" id="pg_f" accept="application/pdf,.pdf"></label></div>'+
+  '<label class="full"><span>الملف: PDF أو Excel أو صورة (حتى 15 م.ب)</span><input type="file" id="pg_f" accept="application/pdf,.pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,image/*"></label></div>'+
   '<div class="ft"><button class="btn pri" id="pg_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="pg_m"></div>');
  $('#pg_f').onchange=function(){var f=this.files&&this.files[0],m=$('#pg_m');F=null;m.textContent='';if(!f)return;
-  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){m.textContent='اختر ملف PDF';return}
+  if(!prgKind({name:f.name,type:f.type})){m.textContent='اختر ملف PDF أو Excel أو صورة';return}
   if(f.size>15*1048576){m.textContent='الملف أكبر من 15 م.ب';return}
-  F=f;m.textContent=f.name+' · '+prgSize(f.size);if(!$('#pg_n').value.trim())$('#pg_n').value=f.name.replace(/\.pdf$/i,'')};
+  F=f;m.textContent=f.name+' · '+prgSize(f.size);if(!$('#pg_n').value.trim())$('#pg_n').value=f.name.replace(/\.[a-z0-9]+$/i,'')};
  $('#pg_sv').onclick=async function(){var m=$('#pg_m'),b=this,tn=nd($('#pg_t').value).trim(),ti=$('#pg_n').value.trim();
-  if(!tn){m.textContent='اكتب رقم المهمة';return}if(!ti){m.textContent='اكتب العنوان';return}if(!F){m.textContent='اختر ملف PDF';return}
+  if(!tn){m.textContent='اكتب رقم المهمة';return}if(!ti){m.textContent='اكتب العنوان';return}if(!F){m.textContent='اختر الملف';return}
   if((PRG||[]).some(function(x){return String(x.taskNo)===tn})&&b.dataset.dup!=='1'){b.dataset.dup='1';m.textContent='يوجد برنامج بنفس رقم المهمة. اضغط «حفظ» مرة ثانية للإضافة على أي حال.';return}
   b.disabled=true;m.textContent='جارٍ رفع الملف…';
   try{var buf=await F.arrayBuffer(),a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));
-   if(s.slice(0,5)!=='%PDF-')throw new Error('الملف ليس PDF صالحاً');
+   var kd=prgKind({name:F.name,type:F.type});if(kd==='PDF'&&s.slice(0,5)!=='%PDF-')throw new Error('الملف ليس PDF صالحاً');if(prgExt(F.name)==='xlsx'&&s.slice(0,2)!=='PK')throw new Error('الملف ليس Excel صالحاً');
    var b64=btoa(s),parts=Math.ceil(b64.length/PRGCH),id=db.collection('programs').doc().id;
    for(var k=0;k<parts;k++){m.textContent='جارٍ رفع الملف… '+Math.round(k/parts*100)+'%';await db.doc('program_files/'+id+'_'+k).set({pid:id,part:k,data:b64.slice(k*PRGCH,(k+1)*PRGCH)})}
-   var d={taskNo:tn,title:ti,name:F.name,size:F.size,parts:parts,createdAt:now(),createdBy:uid||''};
+   var d={taskNo:tn,title:ti,name:F.name,size:F.size,mime:F.type||PRGMIME[prgExt(F.name)]||'application/octet-stream',parts:parts,createdAt:now(),createdBy:uid||''};
    await db.doc('programs/'+id).set(d);d._id=id;PRG=[d].concat(PRG||[]);logOp('إضافة',{one:'برنامج'},tn+' · '+ti);closeModal();toast('تم حفظ البرنامج '+tn);renderPrograms()}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
 }
