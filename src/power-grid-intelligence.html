@@ -532,7 +532,7 @@ function refresh(){
  }
 }
 function render(){renderNav();recompute();
- if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='materials')renderMaterials();else if(view==='programs')renderPrograms();else if(view==='faultdocs'||view==='equipment')renderSoon(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
+ if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='materials')renderMaterials();else if(view==='programs')renderPrograms();else if(view==='faultdocs'||view==='equipment')renderPS(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
@@ -2252,7 +2252,65 @@ function openPrgAdd(){var F=null;
    await db.doc('programs/'+id).set(d);d._id=id;PRG=[d].concat(PRG||[]);logOp('إضافة',{one:'برنامج'},tn+' · '+ti);closeModal();toast('تم حفظ البرنامج '+tn);renderPrograms()}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
 }
-function renderTrespass(){$('#main').innerHTML='<div class="ph"><div><h1>محاضر التعدي</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
+/* ---------- محاضر التعدي / المعدات / توثيق الأعطال: رقم العطل + (ملاحظات أو نوع المعدة) + صور (user, 09-12-2026) ---------- */
+var PS={
+ trespass:{t:'محاضر التعدي',one:'محضر تعدي',sub:'محاضر التعدي برقم العطل مع الملاحظات والصور',note:1},
+ equipment:{t:'المعدات',one:'معدة',sub:'المعدات برقم العطل ونوع المعدة والصور',eq:1},
+ faultdocs:{t:'توثيق الأعطال',one:'توثيق عطل',sub:'توثيق الأعطال برقم العطل مع الملاحظات والصور',note:1}};
+var PSD={},PSQ={},PSERR={};
+async function psLoad(v){PSERR[v]='';try{var sn=await db.collection(v).orderBy('createdAt','desc').limit(300).get();PSD[v]=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){PSD[v]=PSD[v]||[];PSERR[v]=(e&&(e.message||e.code))||'error'}if(view===v)renderPS(v)}
+function psFault(no){no=String(no||'').trim();if(!no)return null;var r=null;['lv','hv'].forEach(function(k){if(!r){var f=(S[k]||[]).filter(function(x){return String(x.taskNo||x.faultNo)===no})[0];if(f)r={k:k,f:f}}});return r}
+function psFaultTxt(no){var r=psFault(no);if(!r)return '';var f=r.f;return (r.k==='hv'?'متوسط · رئيسية '+(f.feederNo||'—'):'منخفض · محطة '+(f.stationNo||'—'))+(f.contractor?' · '+f.contractor:'')}
+function renderPS(v){var c=PS[v];
+ if(!PSD[v]&&db){$('#main').innerHTML='<div class="ph"><div><h1>'+c.t+'</h1><p>جارٍ التحميل…</p></div></div>';psLoad(v);return}
+ var q=String(PSQ[v]||'').trim(),L=(PSD[v]||[]).filter(function(x){return !q||String(x.faultNo||'').indexOf(q)>=0||String(x.note||'').indexOf(q)>=0||String(x.equipType||'').indexOf(q)>=0});
+ $('#main').innerHTML='<div class="ph"><div><h1>'+c.t+'</h1><p>'+c.sub+' · '+L.length+' سجل</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+  '<input id="ps_q" class="btn" style="min-width:180px" inputmode="numeric" placeholder="بحث برقم العطل" value="'+esc(q)+'" aria-label="بحث برقم العطل">'+
+  (canWrite?'<button class="btn pri" id="ps_add">'+ic('plus')+' إضافة</button>':'')+'</div></div>'+
+  (PSERR[v]?'<div class="box bad">تعذّر التحميل: '+esc(PSERR[v])+'</div>':'')+
+  (L.length?'<div class="mt-g">'+L.map(function(x){var ph=x.photos||[],ft=psFaultTxt(x.faultNo);return '<div class="pn mt-c"><div class="mt-h"><b>رقم العطل: <span class="mono">'+esc(x.faultNo)+'</span></b><span class="mono">'+esc(dmy(x.date))+'</span></div>'+
+   (ft?'<div class="cnt" style="margin:0">'+esc(ft)+'</div>':'')+
+   (x.equipType?'<div class="mt-n"><b>نوع المعدة:</b> '+esc(x.equipType)+'</div>':'')+
+   (x.note?'<div class="mt-n"><b>ملاحظات:</b> '+esc(x.note)+'</div>':'')+
+   '<div class="mt-t">'+ph.map(function(u,i){return /^data:image\//.test(u)?'<img src="'+u+'" alt="صورة '+(i+1)+'" data-ps="'+esc(x._id)+'|'+i+'">':''}).join('')+'</div>'+
+   '<div class="mt-f"><span>'+ph.length+' صورة</span>'+(isAdmin?'<button class="btn" data-psdel="'+esc(x._id)+'">حذف</button>':'')+'</div></div>'}).join('')+'</div>'
+   :'<div class="pn"><div class="empty">'+(q?'لا توجد سجلات بهذا الرقم.':'لا توجد سجلات بعد'+(canWrite?'. اضغط «إضافة» واكتب رقم العطل وارفع الصور.':'.'))+'</div></div>');
+ var qi=$('#ps_q');qi.oninput=function(){PSQ[v]=this.value;var p=this.selectionStart;renderPS(v);var n=$('#ps_q');n.focus();try{n.setSelectionRange(p,p)}catch(e){}};
+ if($('#ps_add'))$('#ps_add').onclick=function(){openPSAdd(v)};
+ $('#main').querySelectorAll('[data-ps]').forEach(function(im){im.onclick=function(){var p=im.dataset.ps.split('|'),x=(PSD[v]||[]).find(function(r){return r._id===p[0]});if(!x)return;
+  openModal('<header><div><h1>رقم العطل '+esc(x.faultNo)+'</h1><p>'+esc(dmy(x.date))+' · صورة '+(+p[1]+1)+' من '+x.photos.length+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header><div class="mt-big"><img src="'+x.photos[+p[1]]+'" alt=""></div>')}});
+ $('#main').querySelectorAll('[data-psdel]').forEach(function(b){b.onclick=function(){var id=b.dataset.psdel;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد الحذف';b.classList.add('pri');return}
+  b.disabled=true;db.doc(v+'/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){PSD[v]=PSD[v].filter(function(r){return r._id!==id});logOp('حذف',{one:c.one},id);toast('تم الحذف');renderPS(v)}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
+}
+function openPSAdd(v){var c=PS[v],P=[];
+ var t=new Date(),today=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
+ openModal('<header><div><h1>إضافة '+c.one+'</h1><p>'+c.sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label><span>رقم العطل</span><input id="ps_no" inputmode="numeric" class="mono" placeholder="مثال: 53073656"></label>'+
+  '<label><span>التاريخ</span><input type="date" id="ps_d" value="'+today+'"></label>'+
+  '<div class="full cnt" id="ps_ft" style="margin:0"></div>'+
+  (c.eq?'<label class="full"><span>نوع المعدة</span><input id="ps_eq" list="ps_eql" placeholder="اختر أو اكتب نوع المعدة"><datalist id="ps_eql">'+D.equip.map(function(e){return '<option value="'+esc(e)+'">'}).join('')+'</datalist></label>':'')+
+  (c.note?'<label class="full"><span>ملاحظات</span><textarea id="ps_n" rows="3" placeholder="اكتب الملاحظات"></textarea></label>':'')+
+  '<label class="full"><span>الصور (حتى 6 صور)</span><input type="file" id="ps_p" accept="image/*" multiple></label>'+
+  '<div class="full mt-t" id="ps_pv"></div></div>'+
+  '<div class="ft"><button class="btn pri" id="ps_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="ps_m"></div>');
+ $('#ps_no').oninput=function(){var s=psFaultTxt(nd(this.value).trim());$('#ps_ft').textContent=s?'العطل في البرنامج: '+s:''};
+ var show=function(){$('#ps_pv').innerHTML=P.map(function(u,i){return '<span class="mt-pv"><img src="'+u+'" alt=""><button class="x" data-rm="'+i+'" aria-label="إزالة">'+ic('x')+'</button></span>'}).join('');
+  $('#ps_pv').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rm,1);show()}})};
+ $('#ps_p').onchange=async function(){var fs2=[].slice.call(this.files||[]),m=$('#ps_m');this.value='';
+  if(P.length+fs2.length>6){m.textContent='الحد 6 صور في السجل الواحد';fs2=fs2.slice(0,Math.max(0,6-P.length))}
+  m.textContent='جارٍ تجهيز الصور…';try{for(var i=0;i<fs2.length;i++)P.push(await matShrink(fs2[i],1280,0.7));m.textContent=''}catch(e){m.textContent=e.message}show()};
+ $('#ps_sv').onclick=async function(){var no=nd($('#ps_no').value).replace(/\s+/g,''),m=$('#ps_m'),b=this,eq=c.eq?$('#ps_eq').value.trim():'',note=c.note?$('#ps_n').value.trim():'';
+  if(!no){m.textContent='اكتب رقم العطل';return}if(c.eq&&!eq){m.textContent='اكتب نوع المعدة';return}if(!P.length){m.textContent='أضف صورة واحدة على الأقل';return}
+  var size=function(){return P.reduce(function(a,u){return a+u.length},0)};
+  if(size()>900000){m.textContent='جارٍ تصغير الصور…';for(var i=0;i<P.length;i++){var im=new Image();im.src=P[i];await new Promise(function(r){im.onload=r});var cv=document.createElement('canvas'),k=Math.min(1,900/Math.max(im.width,im.height));cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);P[i]=cv.toDataURL('image/jpeg',0.55)}}
+  if(size()>900000){m.textContent='الصور كبيرة جداً لسجل واحد، قسّمها على سجلين';return}
+  b.disabled=true;m.textContent='جارٍ الحفظ…';
+  try{var d={faultNo:no,date:$('#ps_d').value||today,photos:P.slice(),createdAt:now(),createdBy:uid||''};if(c.eq)d.equipType=eq;if(c.note)d.note=note;
+   var id=db.collection(v).doc().id;await db.doc(v+'/'+id).set(d);d._id=id;PSD[v]=[d].concat(PSD[v]||[]);logOp('إضافة',{one:c.one},no+' · '+P.length+' صورة');closeModal();toast('تم الحفظ');renderPS(v)}
+  catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
+}
+function renderTrespass(){renderPS('trespass')}
 function renderReports(){
  var card=function(ek,t,ic_){var all=S[ek],op=all.filter(isOpen);var cs={};op.forEach(function(f){var c=f.consultant||'غير محدد';cs[c]=(cs[c]||0)+1});
   return '<div class="pn"><header><h2>'+ic(ic_,18)+' '+t+'</h2></header><div class="kp2"><div class="k blue"><small>الأعطال القائمة</small><b>'+op.length+'</b></div><div class="k"><small>المنتهية</small><b>'+(all.length-op.length)+'</b></div></div>'+

@@ -75,15 +75,31 @@ function writeRow(file, w, uid) {
     }
     var sh = SpreadsheetApp.openById(ssId).getSheetByName(w.sheet);
     if (!sh) return { error: 'no_sheet', message: w.sheet };
-    var last = sh.getLastRow(), row = 0, task = String(w.task).replace(/\s+/g, '');
-    var start = Math.max(1, (w.headerRow || 1) + 1);
+    var last = sh.getLastRow(), row = 0, task = String(w.task).replace(/\s+/g, ''), hr = w.headerRow || 1, lastTask = hr;
+    var start = Math.max(1, hr + 1);
     if (last >= start) {
       var col = sh.getRange(start, w.taskCol, last - start + 1, 1).getDisplayValues();
-      for (var i = 0; i < col.length; i++) if (String(col[i][0]).replace(/\s+/g, '') === task) { row = start + i; break; }
+      for (var i = 0; i < col.length; i++) {
+        var v = String(col[i][0]).replace(/\s+/g, '');
+        if (v) lastTask = start + i;
+        if (v === task) { row = start + i; break; }
+      }
     }
     var fresh = !row;
-    if (!row) row = Math.max(last, w.headerRow || 1) + 1;
-    if (fresh && row - 1 > (w.headerRow || 1)) { // a new row looks like the rows above it (font, borders, alignment — user, 02-12-2026)
+    // a new fault goes right under the last fault, never after a gap (user, 09-12-2026):
+    // reuse the next row when it is empty apart from the «م» number, otherwise insert a row there
+    var lcAll = sh.getLastColumn(), hdr = sh.getRange(hr, 1, 1, lcAll).getDisplayValues()[0], mCol = 0;
+    for (var h = 0; h < hdr.length; h++) if (String(hdr[h]).replace(/\s+/g, '') === 'م') { mCol = h + 1; break; }
+    if (!row) {
+      row = lastTask + 1;
+      if (row <= last) {
+        var vals = sh.getRange(row, 1, 1, lcAll).getDisplayValues()[0], busy = false;
+        for (var k = 0; k < vals.length; k++) if (k + 1 !== mCol && String(vals[k]).trim()) { busy = true; break; }
+        if (busy) sh.insertRowAfter(lastTask);
+      }
+      if (mCol && row - 1 > hr) { var pm = parseInt(sh.getRange(row - 1, mCol).getDisplayValue(), 10); if (!isNaN(pm)) sh.getRange(row, mCol).setValue(pm + 1); }
+    }
+    if (fresh && row - 1 > hr) { // a new row looks like the rows above it (font, borders, alignment — user, 02-12-2026)
       var lc = sh.getLastColumn();
       sh.getRange(row - 1, 1, 1, lc).copyTo(sh.getRange(row, 1, 1, lc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
       sh.setRowHeight(row, sh.getRowHeight(row - 1));
