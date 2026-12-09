@@ -2258,6 +2258,7 @@ var PS={
  equipment:{t:'المعدات',one:'معدة',sub:'المعدات برقم العطل ونوع المعدة والصور',eq:1},
  faultdocs:{t:'توثيق الأعطال',one:'توثيق عطل',sub:'توثيق الأعطال برقم العطل مع الملاحظات والصور',note:1}};
 var PSD={},PSQ={},PSERR={};
+var PSEQ=['مولد','بكرات']; /* المعدات = مولدات وبكرات (user, 09-12-2026) */
 async function psLoad(v){PSERR[v]='';try{var sn=await db.collection(v).orderBy('createdAt','desc').limit(300).get();PSD[v]=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){PSD[v]=PSD[v]||[];PSERR[v]=(e&&(e.message||e.code))||'error'}if(view===v)renderPS(v)}
 function psFault(no){no=String(no||'').trim();if(!no)return null;var r=null;['lv','hv'].forEach(function(k){if(!r){var f=(S[k]||[]).filter(function(x){return String(x.taskNo||x.faultNo)===no})[0];if(f)r={k:k,f:f}}});return r}
 function psFaultTxt(no){var r=psFault(no);if(!r)return '';var f=r.f;return (r.k==='hv'?'متوسط · رئيسية '+(f.feederNo||'—'):'منخفض · محطة '+(f.stationNo||'—'))+(f.contractor?' · '+f.contractor:'')}
@@ -2289,7 +2290,7 @@ function openPSAdd(v){var c=PS[v],P=[];
   '<div class="fg"><label><span>رقم العطل</span><input id="ps_no" inputmode="numeric" class="mono" placeholder="مثال: 53073656"></label>'+
   '<label><span>التاريخ</span><input type="date" id="ps_d" value="'+today+'"></label>'+
   '<div class="full cnt" id="ps_ft" style="margin:0"></div>'+
-  (c.eq?'<label class="full"><span>نوع المعدة</span><input id="ps_eq" list="ps_eql" placeholder="اختر أو اكتب نوع المعدة"><datalist id="ps_eql">'+D.equip.map(function(e){return '<option value="'+esc(e)+'">'}).join('')+'</datalist></label>':'')+
+  (c.eq?'<label class="full"><span>نوع المعدة</span><input id="ps_eq" list="ps_eql" placeholder="اختر أو اكتب نوع المعدة"><datalist id="ps_eql">'+PSEQ.map(function(e){return '<option value="'+esc(e)+'">'}).join('')+'</datalist></label>':'')+
   (c.note?'<label class="full"><span>ملاحظات</span><textarea id="ps_n" rows="3" placeholder="اكتب الملاحظات"></textarea></label>':'')+
   '<label class="full"><span>الصور (حتى 6 صور)</span><input type="file" id="ps_p" accept="image/*" multiple></label>'+
   '<div class="full mt-t" id="ps_pv"></div></div>'+
