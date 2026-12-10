@@ -2390,19 +2390,20 @@ function cbN(s){return String(s==null?'':s).replace(/[\s​‎‏]/g,'').replace
 function cbCol(h){var n=cbN(h);if(!n)return '';if(n==='م')return 'no';if(/^الدائر/.test(n))return 'circle';if(/تاريخ/.test(n))return 'date';if(/ايام/.test(n))return 'days';if(/رقمالعطل|^العطل$/.test(n))return 'taskNo';if(/اجراء/.test(n))return 'action';if(/مقاول/.test(n))return 'contractor';if(/^الرئيسي/.test(n))return 'feeder';
  if(/اصدار/.test(n))return 'licensed';if(/بلاغ|رقمالرخص/.test(n))return 'permit';if(/نوعالمعد/.test(n))return 'equipType';if(/^المحطه2/.test(n))return 'st2';if(/^المحطه(1)?$/.test(n))return 'st1';if(/ملاحظ/.test(n))return 'notes';return ''}
 function cbParse(X,ws){ /* exactly the sheet: its titles, its header texts, its column order and its displayed values — nothing added (user, 11-12-2026) */
- var aoa=trimAoa(X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})),txt=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}),out={_order:[]},cur=null,cols=null;
+ var aoa=trimAoa(X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})),txt=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}),out={_order:[],_grid:[]},cur=null,cols=null,G=out._grid;
  for(var i=0;i<aoa.length;i++){var r=aoa[i]||[],w=txt[i]||[],tt=null,ttl='';
   for(var c=0;c<r.length&&!tt;c++){var n=cbN(r[c]);if(/^اعطال/.test(n)&&n.length<30)for(var q=0;q<CBT.length;q++)if(CBT[q][1].test(n)){tt=CBT[q][0];ttl=one(w[c]||r[c]);break}}
+  var cv=function(c3){var v=r[c3];if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v)){var q=new Date(v.getTime()+12*3600000);return pad(q.getDate())+'/'+pad(q.getMonth()+1)+'/'+q.getFullYear()}return one(w[c3]!==''&&w[c3]!=null?w[c3]:v)};
+  if(tt||cur)G.push({t:tt?'title':(!cols?'pre':'row'),v:r.map(function(v,c3){return cv(c3)})});
   if(tt){cur=tt;cols=null;out[cur]={title:ttl,hdr:[],rows:[]};out._order.push(cur);continue}
   if(!cur)continue;
   if(!cols){var m={},hit=0;r.forEach(function(h,c2){var k=cbCol(h);if(k&&m[k]==null){m[k]=c2;hit++}});
-   if(m.taskNo!=null&&hit>=4){cols=m;r.forEach(function(h,c2){if(one(h))out[cur].hdr.push({c:c2,t:one(w[c2]||h)})})}continue}
+   if(m.taskNo!=null&&hit>=4){cols=m;G[G.length-1].t='head';r.forEach(function(h,c2){if(one(h))out[cur].hdr.push({c:c2,t:one(w[c2]||h)})})}continue}
   if(!one(r[cols.taskNo]))continue;
-  var cv=function(c3){var v=r[c3];if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v)){var q=new Date(v.getTime()+12*3600000);return pad(q.getDate())+'/'+pad(q.getMonth()+1)+'/'+q.getFullYear()}return one(w[c3]!==''&&w[c3]!=null?w[c3]:v)};
   r.forEach(function(v,c3){if(one(v)&&!out[cur].hdr.some(function(x){return x.c===c3}))out[cur].hdr.push({c:c3,t:''})}); /* a value under a column with no header (e.g. the licence column of المعدات) still shows, like the sheet */
   out[cur].hdr.sort(function(a,b){return a.c-b.c});
   out[cur].rows.push({c:r.map(function(v,c3){return c3}),v:r.map(function(v,c3){return cv(c3)})})}
- Object.keys(out).forEach(function(k){if(k==='_order')return;var b=out[k];b.rows=b.rows.map(function(x){return b.hdr.map(function(h){return x.v[h.c]==null?'':x.v[h.c]})})});
+ Object.keys(out).forEach(function(k){if(k.charAt(0)==='_')return;var b=out[k];b.rows=b.rows.map(function(x){return b.hdr.map(function(h){return x.v[h.c]==null?'':x.v[h.c]})})});
  return out}
 async function cbLoad(){if(CBL.busy)return;CBL.busy=true;CBL.err='';CBL.tried=true;if(view==='cables')renderCables();
  try{var sv=drvSaved();if(!sv)throw new Error('ملف Excel غير مربوط — اربطه من «تقاريري ← ملف التحديث» أولاً');
@@ -2422,11 +2423,20 @@ function renderCables(){var d=CBL.data,h='';
  else if(!CBL.err&&!CBL.busy)h+='<div class="pn"><div class="empty">اضغط «تحديث من Excel» لقراءة ورقة «اعطال ض ع الجديد».</div></div>';
  $('#main').innerHTML='<div class="ph"><div><h1>أعطال المتوسط (الجديد)</h1><p>من ورقة Excel'+(CBL.sheet?' «'+esc(CBL.sheet)+'»':'')+'</p></div><div class="ft"><button class="btn" data-act="cblload"'+(CBL.busy?' disabled':'')+'>'+ic('ext')+(CBL.busy?'جارٍ القراءة…':'تحديث من Excel')+'</button>'+(d?'<button class="btn pri" data-act="cblpdf">'+ic('rep',15)+'تقرير PDF</button>':'')+'</div></div>'+(CBL.busy&&!d?'<div class="cnt">جارٍ قراءة الملف…</div>':'')+h;
  if(!CBL.data&&!CBL.busy&&!CBL.tried)cbLoad()}
-function cbPdf(){var d=CBL.data;if(!d)return;
- var h='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير اعطال الجهد المتوسط الجنوب</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#000;font-size:11px;margin:0}'+
-  '.ttl{background:#5b9bd5;font-weight:700;text-align:center;padding:4px;border:1px solid #000;border-bottom:0;margin-top:14px;page-break-after:avoid}table{width:100%;border-collapse:collapse}th{background:#5b9bd5;font-weight:700;padding:4px;border:1px solid #000}td{border:1px solid #000;padding:4px;text-align:center;font-weight:700}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body>';
- d._order.forEach(function(k){var b=d[k];h+='<div class="ttl">'+esc(b.title)+'</div>'+cbTable(b,'')});
- h+='<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>';
+/* printed exactly like the company report (user's PDF «تقرير_اعطال_الجهد_المتوسط_الجنوب», 11-12-2026): one portrait grid, the sheet's rows as they are,
+   blue title/header rows and blue «الدائرة» column, column widths taken from that report, an empty column on the left, «Public Internal - داخلي عام» on top */
+/* sizes measured from that PDF (points, A4 595×841): grid starts 26.7pt from the top and 9.3pt from the right, columns «الدائرة»→«تم اصدار الرخصة» then an empty column,
+   rows 5.87pt, borders 0.3pt black, Arial/Calibri bold 4.56pt centred, blue #4D93D9, label Calibri 3.24pt #008004 at 11.45pt */
+var CBW=[16.2,8.5,32.4,25.4,32.7,192.7,33.8,26.7,34.1,47.1,55.5,48.7],CBWX=22.1;
+function cbPdf(){var d=CBL.data;if(!d)return;var G=d._grid||[],n=12;G.forEach(function(r){n=Math.max(n,r.v.length)});
+ var wd=[];for(var c=0;c<n;c++)wd.push(CBW[c]||30);wd.push(CBWX);var tw=wd.reduce(function(x,y){return x+y},0);
+ var h='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>تقرير اعطال الجهد المتوسط الجنوب</title><style>@page{size:595pt 841pt;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#fff}body{position:relative;width:595pt;min-height:841pt;font-family:Calibri,Arial,"Helvetica Neue",Helvetica,sans-serif;direction:rtl;color:#000}'+
+  '.lbl{position:absolute;top:11.45pt;left:0;width:595pt;text-align:center;color:#008004;font-size:3.24pt;line-height:4.2pt;direction:ltr}table{position:absolute;top:26.7pt;right:9.3pt;width:'+tw.toFixed(1)+'pt;border-collapse:collapse;table-layout:fixed}'+
+  'td{border:.3pt solid #000;padding:0 .5pt;height:5.87pt;line-height:5.2pt;font-size:4.56pt;font-weight:700;text-align:center;vertical-align:bottom;white-space:nowrap;overflow:hidden;font-family:Calibri,Arial,sans-serif}td.b{background:#4D93D9}a{color:inherit;text-decoration:none}</style></head><body><div class="lbl">Public Internal - (داخلي عام)</div><table><colgroup>'+wd.map(function(x){return '<col style="width:'+x+'pt">'}).join('')+'</colgroup><tbody>';
+ G.forEach(function(r){var blue=r.t==='title'||r.t==='head';h+='<tr>';
+  for(var c=0;c<n;c++){var v=r.v[c]==null?'':r.v[c];h+='<td'+((blue||c===0)?' class="b"':'')+'>'+esc(v)+'</td>'}
+  h+='<td></td></tr>'});
+ h+='</tbody></table><script>window.onload=function(){[].forEach.call(document.querySelectorAll("td"),function(t){var z=4.56;while(t.scrollWidth>t.clientWidth+.5&&z>3){z-=.1;t.style.fontSize=z.toFixed(2)+"pt"}});setTimeout(function(){window.print()},300)}<\/script></body></html>';
  var w=null;try{w=window.open('','_blank')}catch(e){}
  if(w){w.document.open();w.document.write(h);w.document.close();return}
  var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);var fd=f.contentWindow.document;fd.open();fd.write(h);fd.close();setTimeout(function(){f.remove()},120000)}
