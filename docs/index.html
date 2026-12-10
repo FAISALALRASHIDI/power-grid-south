@@ -2412,7 +2412,7 @@ async function cbLoad(){if(CBL.busy)return;CBL.busy=true;CBL.err='';CBL.tried=tr
   if(!b64||typeof b64!=='string')throw new Error('لم يصل محتوى الملف');
   var X=await loadXlsx(),bk=X.read(b64,{type:'base64',bookSheets:true}),nm=(bk.SheetNames||[]).filter(function(n){var k=cbN(n);return /الجديد/.test(k)&&(/ضع/.test(k)||/متوسط/.test(k))&&!/مقفل/.test(k)})[0];
   if(!nm)throw new Error('لم أجد ورقة «اعطال ض ع الجديد» في ملف Excel');
-  var wb=X.read(b64,{type:'base64',cellDates:true,sheets:[nm]});CBL.data=cbParse(X,wb.Sheets[nm]);CBL.sheet=nm;CBL.at=new Date().toISOString()}
+  var wb=X.read(b64,{type:'base64',cellDates:true,cellStyles:true,sheets:[nm]});CBL.data=cbParse(X,wb.Sheets[nm]);CBL.data._sheet=cbGrid(X,wb.Sheets[nm]);CBL.sheet=nm;CBL.at=new Date().toISOString()}
  catch(x){CBL.err=(x&&x.code)?drvMsg(x):((x&&x.message)||'تعذّرت القراءة')}
  CBL.busy=false;if(view==='cables')renderCables()}
 function cbTable(b,cls){return '<table'+(cls?' class="'+cls+'"':'')+'><thead><tr>'+b.hdr.map(function(x){return '<th>'+esc(x.t)+'</th>'}).join('')+'</tr></thead><tbody>'+
@@ -2427,14 +2427,28 @@ function renderCables(){var d=CBL.data,h='';
    blue title/header rows and blue «الدائرة» column, column widths taken from that report, an empty column on the left, «Public Internal - داخلي عام» on top */
 /* sizes measured from that PDF (points, A4 595×841): grid starts 26.7pt from the top and 9.3pt from the right, columns «الدائرة»→«تم اصدار الرخصة» then an empty column,
    rows 5.87pt, borders 0.3pt black, Arial/Calibri bold 4.56pt centred, blue #4D93D9, label Calibri 3.24pt #008004 at 11.45pt */
+/* the printed grid follows the sheet itself: every row down to the last one that has a value or a fill, its column widths (scaled to the
+   575.9pt of the company PDF), each cell's fill colour, plus the empty column the company print has on the left (user, 11-12-2026) */
 var CBW=[16.2,8.5,32.4,25.4,32.7,192.7,33.8,26.7,34.1,47.1,55.5,48.7],CBWX=22.1;
-function cbPdf(){var d=CBL.data;if(!d)return;var G=d._grid||[],n=12;G.forEach(function(r){n=Math.max(n,r.v.length)});
- var wd=[];for(var c=0;c<n;c++)wd.push(CBW[c]||30);wd.push(CBWX);var tw=wd.reduce(function(x,y){return x+y},0);
+function cbGrid(X,ws){var rg=X.utils.decode_range(ws['!ref']||'A1'),last=-1,lc=-1,E=X.utils.encode_cell;
+ var fill=function(c){return c&&c.s&&c.s.patternType==='solid'&&c.s.fgColor&&c.s.fgColor.rgb?String(c.s.fgColor.rgb).slice(-6):''};
+ for(var R0=rg.s.r;R0<=rg.e.r;R0++)for(var C0=rg.s.c;C0<=rg.e.c;C0++){var c0=ws[E({r:R0,c:C0})];if(c0&&((c0.v!=null&&c0.v!=='')||fill(c0))){if(R0>last)last=R0;if(C0>lc)lc=C0}}
+ if(last<0)return null;var rows=[],cols=ws['!cols']||[],wd=[];
+ for(var R=rg.s.r;R<=last;R++){var v=[],b=[];for(var C=rg.s.c;C<=lc;C++){var c=ws[E({r:R,c:C})],t='';
+   if(c&&c.v!=null&&c.v!==''){if(Object.prototype.toString.call(c.v)==='[object Date]'&&!isNaN(c.v)){var q=new Date(c.v.getTime()+12*3600000);t=pad(q.getDate())+'/'+pad(q.getMonth()+1)+'/'+q.getFullYear()}else t=one(c.w!=null&&c.w!==''?c.w:c.v)}
+   v.push(t);b.push(fill(c))}rows.push({v:v,b:b})}
+ for(var k=rg.s.c;k<=lc+1;k++){var cw=cols[k]||{};wd.push(cw.wpx||(cw.wch?cw.wch*7+5:0)||(k===lc+1?53:64))}
+ return {rows:rows,w:wd}}
+function cbPdf(){var d=CBL.data;if(!d)return;var S=d._sheet,G=d._grid||[],n=12,wd=[],rows=[];
+ if(S){var tot=S.w.reduce(function(x,y){return x+y},0);wd=S.w.map(function(x){return +(x/tot*575.9).toFixed(2)});rows=S.rows;n=wd.length-1}
+ else{G.forEach(function(r){n=Math.max(n,r.v.length)});for(var c0=0;c0<n;c0++)wd.push(CBW[c0]||30);wd.push(CBWX);
+  rows=G.map(function(r){var bl=r.t==='title'||r.t==='head',b=[];for(var c1=0;c1<n;c1++)b.push(bl||c1===0?'4D93D9':'');return {v:r.v,b:b}})}
+ var tw=wd.reduce(function(x,y){return x+y},0);
  var h='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>تقرير اعطال الجهد المتوسط الجنوب</title><style>@page{size:595pt 841pt;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#fff}body{position:relative;width:595pt;min-height:841pt;font-family:Calibri,Arial,"Helvetica Neue",Helvetica,sans-serif;direction:rtl;color:#000}'+
   '.lbl{position:absolute;top:11.45pt;left:0;width:595pt;text-align:center;color:#008004;font-size:3.24pt;line-height:4.2pt;direction:ltr}table{position:absolute;top:26.7pt;right:9.3pt;width:'+tw.toFixed(1)+'pt;border-collapse:collapse;table-layout:fixed}'+
-  'td{border:.3pt solid #000;padding:0 .5pt;height:5.87pt;line-height:5.2pt;font-size:4.56pt;font-weight:700;text-align:center;vertical-align:bottom;white-space:nowrap;overflow:hidden;font-family:Calibri,Arial,sans-serif}td.b{background:#4D93D9}a{color:inherit;text-decoration:none}</style></head><body><div class="lbl">Public Internal - (داخلي عام)</div><table><colgroup>'+wd.map(function(x){return '<col style="width:'+x+'pt">'}).join('')+'</colgroup><tbody>';
- G.forEach(function(r){var blue=r.t==='title'||r.t==='head';h+='<tr>';
-  for(var c=0;c<n;c++){var v=r.v[c]==null?'':r.v[c];h+='<td'+((blue||c===0)?' class="b"':'')+'>'+esc(v)+'</td>'}
+  'td{border:.3pt solid #000;padding:0 .5pt;height:5.87pt;line-height:5.2pt;font-size:4.56pt;font-weight:700;text-align:center;vertical-align:bottom;white-space:nowrap;overflow:hidden;font-family:Calibri,Arial,sans-serif}a{color:inherit;text-decoration:none}</style></head><body><div class="lbl">Public Internal - (داخلي عام)</div><table><colgroup>'+wd.map(function(x){return '<col style="width:'+x+'pt">'}).join('')+'</colgroup><tbody>';
+ rows.forEach(function(r){h+='<tr>';
+  for(var c=0;c<n;c++){var v=r.v[c]==null?'':r.v[c],bg=/^[0-9A-Fa-f]{6}$/.test(r.b[c]||'')&&!/^f{6}$/i.test(r.b[c])?r.b[c]:'';h+='<td'+(bg?' style="background:#'+bg+'"':'')+'>'+esc(v)+'</td>'}
   h+='<td></td></tr>'});
  h+='</tbody></table><script>window.onload=function(){[].forEach.call(document.querySelectorAll("td"),function(t){var z=4.56;while(t.scrollWidth>t.clientWidth+.5&&z>3){z-=.1;t.style.fontSize=z.toFixed(2)+"pt"}});setTimeout(function(){window.print()},300)}<\/script></body></html>';
  var w=null;try{w=window.open('','_blank')}catch(e){}
