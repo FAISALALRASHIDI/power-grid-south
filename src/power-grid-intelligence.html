@@ -495,7 +495,7 @@ $('#ov').addEventListener('click',function(e){if(e.target.id==='ov')closeModal()
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#ov').hidden)closeModal()});
 
 /* ---------- navigation ---------- */
-var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['programs','البرامج والاعتمادات','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
+var NAV=[['home','لوحة التحكم','dash'],['lv','أعطال المنخفض','bolt'],['hv','أعطال المتوسط','tower'],['cables','أعطال الكابلات','tower'],['chat','تسجيل بلاغ','plus',0,1],['|'],['stations','المحطات','station'],['feeders','الفيادر','feeder'],['contractors','المقاولين','hat'],['zones','مواقع الاستشاريين','pin'],['|'],['reports','تقاريري','rep'],['map','خريطة الأعمال','pin'],['trespass','محاضر التعدي','rep'],['faultdocs','توثيق الأعطال','rep'],['equipment','المعدات','hat'],['materials','مواد المقاولين','rep'],['programs','البرامج والاعتمادات','rep'],['|'],['users','المستخدمون والأدوار','rep'],['trash','سلة المحذوفات','trash',1],['backup','النسخ الاحتياطي','ext',1]];
 function renderNav(){
  $('#nav').innerHTML=NAV.map(function(n){
   if(n[0]==='|')return '<div class="sep"></div>';
@@ -532,7 +532,7 @@ function refresh(){
  }
 }
 function render(){renderNav();recompute();
- if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='materials')renderMaterials();else if(view==='programs')renderPrograms();else if(view==='faultdocs'||view==='equipment')renderPS(view);else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
+ if(view==='home')renderHome();else if(view==='search')renderSearch();else if(view==='types')viewTypes();else if(view==='reports')renderReports();else if(view==='map')renderMap();else if(view==='trespass')renderTrespass();else if(view==='materials')renderMaterials();else if(view==='programs')renderPrograms();else if(view==='faultdocs'||view==='equipment')renderPS(view);else if(view==='cables')renderCables();else if(view==='chat')renderChat();else if(view==='trash')renderTrash();else if(view==='users'){renderUsers();loadLogAll()}else if(view==='backup')renderBackup();else if(E[view])viewList(view);else{view='home';renderHome()}}
 
 /* ---------- report chat: paste a WhatsApp report, review, register ---------- */
 var CH={typ:'lv',msgs:[],draft:'',n:0};
@@ -2316,6 +2316,73 @@ function openPSAdd(v){var c=PS[v],P=[];
    var id=db.collection(v).doc().id;await db.doc(v+'/'+id).set(d);d._id=id;PSD[v]=[d].concat(PSD[v]||[]);logOp('إضافة',{one:c.one},no+' · '+P.length+' صورة');closeModal();toast('تم الحفظ');renderPS(v)}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
 }
+/* ---------- أعطال الكابلات / المعدات / التحديات: ورقة واحدة في Excel فيها ثلاثة جداول، تُقرأ وتُعرض ويُطلع منها تقرير PDF مفصّل (user, 11-12-2026) ---------- */
+var CBL={data:null,err:'',busy:false,at:'',sheet:'',tried:false};
+var CBT=[['cables',/كابلات/],['equip',/معدات/],['chal',/تحديات|تحديث/]];
+var CBN={cables:'أعطال الكابلات',equip:'أعطال المعدات',chal:'أعطال التحديات'};
+var CBC={cables:[['date','تاريخ التسجيل'],['days','أيام العطل'],['taskNo','رقم العطل'],['action','الإجراء الحالي'],['contractor','المقاول'],['feeder','الرئيسية'],['st1','المحطة 1'],['st2','المحطة 2'],['permit','بلاغ التعدي / الرخصة'],['licensed','صدرت الرخصة']],
+ equip:[['date','تاريخ التسجيل'],['days','أيام العطل'],['taskNo','رقم العطل'],['action','الإجراء الحالي'],['contractor','المقاول'],['feeder','الرئيسية'],['equipType','نوع المعدة'],['st1','المحطة'],['licensed','صدرت الرخصة']],
+ chal:[['date','تاريخ التسجيل'],['days','أيام العطل'],['taskNo','رقم العطل'],['action','الإجراء الحالي'],['contractor','المقاول'],['feeder','الرئيسية'],['st1','المحطة 1'],['st2','المحطة 2'],['permit','بلاغ التعدي / الرخصة'],['notes','الملاحظات']]};
+var CBLATE=30;
+function cbN(s){return String(s==null?'':s).replace(/[\s​‎‏]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')}
+function cbCol(h){var n=cbN(h);if(!n)return '';if(n==='م')return 'no';if(/^الدائر/.test(n))return 'circle';if(/تاريخ/.test(n))return 'date';if(/ايام/.test(n))return 'days';if(/رقمالعطل|^العطل$/.test(n))return 'taskNo';if(/اجراء/.test(n))return 'action';if(/مقاول/.test(n))return 'contractor';if(/^الرئيسي/.test(n))return 'feeder';
+ if(/اصدار/.test(n))return 'licensed';if(/بلاغ|رقمالرخص/.test(n))return 'permit';if(/نوعالمعد/.test(n))return 'equipType';if(/^المحطه2/.test(n))return 'st2';if(/^المحطه(1)?$/.test(n))return 'st1';if(/ملاحظ/.test(n))return 'notes';return ''}
+function cbParse(X,ws){var aoa=trimAoa(X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})),out={cables:[],equip:[],chal:[]},cur=null,cols=null,tn0=new Date();
+ for(var i=0;i<aoa.length;i++){var r=aoa[i]||[],tt=null;
+  for(var c=0;c<r.length&&!tt;c++){var n=cbN(r[c]);if(/^اعطال/.test(n)&&n.length<30)for(var q=0;q<CBT.length;q++)if(CBT[q][1].test(n)){tt=CBT[q][0];break}}
+  if(tt){cur=tt;cols=null;continue}
+  if(!cur)continue;
+  if(!cols){var m={},hit=0;r.forEach(function(h,c2){var k=cbCol(h);if(k&&m[k]==null){m[k]=c2;hit++}});if(m.taskNo!=null&&hit>=4)cols=m;continue}
+  var g=function(k){return cols[k]==null?'':r[cols[k]]},tk=one(g('taskNo'));if(!tk)continue;
+  var dt=xDate(g('date')).d,dv=g('days'),days=null;
+  if(typeof dv==='number'&&isFinite(dv))days=Math.round(dv);else if(/^\d+$/.test(one(dv)))days=+one(dv);else if(dt){days=Math.max(0,Math.round((new Date(tn0.getFullYear(),tn0.getMonth(),tn0.getDate())-new Date(dt+'T00:00:00'))/86400000))}
+  var lc=cbN(g('licensed'));
+  out[cur].push({row:i+1,date:dt,days:days,taskNo:tk,action:one(g('action')),contractor:one(g('contractor')),feeder:one(g('feeder')),st1:one(g('st1')),st2:one(g('st2')),equipType:one(g('equipType')),permit:one(g('permit')),licensed:lc==='نعم'?'نعم':(lc==='لا'||lc==='لإ'?'لا':''),notes:one(g('notes'))})}
+ return out}
+async function cbLoad(){if(CBL.busy)return;CBL.busy=true;CBL.err='';CBL.tried=true;if(view==='cables')renderCables();
+ try{var sv=drvSaved();if(!sv)throw new Error('ملف Excel غير مربوط — اربطه من «تقاريري ← ملف التحديث» أولاً');
+  var m=await claude.use('mcp');if(!m)throw {code:'none'};
+  var r=await m.callTool(DRVS,'download_file_content',{fileId:sv.id,exportMimeType:DRVX},{cache:false}),p=drvPl(r),b64=p&&(p.content||p.data);
+  if(!b64||typeof b64!=='string')throw new Error('لم يصل محتوى الملف');
+  var X=await loadXlsx(),bk=X.read(b64,{type:'base64',bookSheets:true}),nm=(bk.SheetNames||[]).filter(function(n){var k=cbN(n);return /كابلات/.test(k)&&!/احلال|مقفل|اوامر|800|زيارات/.test(k)})[0];
+  if(!nm)throw new Error('لم أجد ورقة «أعطال الكابلات» في ملف Excel');
+  var wb=X.read(b64,{type:'base64',cellDates:true,sheets:[nm]});CBL.data=cbParse(X,wb.Sheets[nm]);CBL.sheet=nm;CBL.at=new Date().toISOString()}
+ catch(x){CBL.err=(x&&x.code)?drvMsg(x):((x&&x.message)||'تعذّرت القراءة')}
+ CBL.busy=false;if(view==='cables')renderCables()}
+function cbV(f,k,i){var v=k==='no'?i+1:k==='date'?(f.date?dmy(f.date):''):f[k];return v==null||v===''?'':String(v)}
+function cbStat(a){var late=a.filter(function(f){return f.days!=null&&f.days>CBLATE}),mx=null;a.forEach(function(f){if(f.days!=null&&(!mx||f.days>mx.days))mx=f});
+ return {n:a.length,late:late.length,max:mx,yes:a.filter(function(f){return f.licensed==='نعم'}).length,no:a.filter(function(f){return f.licensed==='لا'}).length}}
+function renderCables(){var d=CBL.data,h='';
+ if(CBL.err)h+='<div class="box bad">'+esc(CBL.err)+'</div>';
+ if(d){['cables','equip','chal'].forEach(function(k){var a=d[k],cs=CBC[k],st=cbStat(a);
+  h+='<div class="pn"><header><h2>'+CBN[k]+' ('+a.length+')</h2></header>'+(a.length?'<div class="cnt">'+(st.max?'الأطول مدة: عطل '+esc(st.max.taskNo)+' — '+st.max.days+' يوماً · ':'')+'تجاوزت '+CBLATE+' يوماً: <b>'+st.late+'</b>'+(st.yes||st.no?' · الرخصة: صادرة '+st.yes+' / غير صادرة '+st.no:'')+'</div>'+
+   '<div class="tw"><table class="t"><thead><tr><th>م</th>'+cs.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'</tr></thead><tbody>'+
+   a.map(function(f,i){return '<tr'+(f.days!=null&&f.days>CBLATE?' style="background:rgba(220,60,60,.12)"':'')+'><td data-l="م">'+(i+1)+'</td>'+cs.map(function(c){var v=cbV(f,c[0],i);return '<td data-l="'+c[1]+'"'+(/^(taskNo|feeder|st1|st2|days|date)$/.test(c[0])?' class="mono"':'')+'>'+(v?esc(v):'—')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>':'<div class="empty">لا توجد أعطال</div>')+'</div>'});
+ }else if(!CBL.err&&!CBL.busy)h+='<div class="pn"><div class="empty">اضغط «تحديث من Excel» لقراءة ورقة أعطال الكابلات.</div></div>';
+ $('#main').innerHTML='<div class="ph"><div><h1>أعطال الكابلات</h1><p>الكابلات والمعدات والتحديات من ورقة Excel'+(CBL.sheet?' «'+esc(CBL.sheet)+'»':'')+'</p></div><div class="ft"><button class="btn" data-act="cblload"'+(CBL.busy?' disabled':'')+'>'+ic('ext')+(CBL.busy?'جارٍ القراءة…':'تحديث من Excel')+'</button>'+(d?'<button class="btn pri" data-act="cblpdf">'+ic('rep',15)+'تقرير PDF</button>':'')+'</div></div>'+(CBL.busy&&!d?'<div class="cnt">جارٍ قراءة الملف…</div>':'')+h;
+ if(!CBL.data&&!CBL.busy&&!CBL.tried)cbLoad()}
+function cbPdf(){var d=CBL.data;if(!d)return;var K=['cables','equip','chal'],all=[].concat(d.cables,d.equip,d.chal),st=cbStat(all),td=dmy(todayStr());
+ var H=function(s){return esc(s)},kp=function(t,v){return '<div class="k"><small>'+t+'</small><b>'+v+'</b></div>'};
+ var by={};K.forEach(function(k){d[k].forEach(function(f){var c=f.contractor||'غير محدد',b=by[c]=by[c]||{cables:0,equip:0,chal:0,mx:null};b[k]++;if(f.days!=null&&(b.mx==null||f.days>b.mx))b.mx=f.days})});
+ var cn=Object.keys(by).sort(function(a,b){var x=by[a],y=by[b];return (y.cables+y.equip+y.chal)-(x.cables+x.equip+x.chal)});
+ var h='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير أعطال الكابلات والمعدات والتحديات - '+td+'</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;direction:rtl;color:#111;font-size:11px;margin:0}'+
+  'h1{font-size:21px;margin:0 0 3px;color:#14325c}h2{page-break-after:avoid;font-size:14px;margin:16px 0 6px;color:#14325c;border-right:4px solid #c8102e;padding-right:7px}.sub{color:#555;margin:0 0 10px}.ks{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.k{flex:1;min-width:100px;border:1px solid #cfd6e0;border-radius:6px;padding:6px 9px;background:#f4f7fb}.k small{display:block;color:#555}.k b{font-size:19px;color:#14325c}'+
+  'table{width:100%;border-collapse:collapse;margin-bottom:6px}th{background:#14325c;color:#fff;padding:5px 4px;border:1px solid #14325c;font-weight:700}td{border:1px solid #b9c1cc;padding:4px;text-align:center;vertical-align:middle}td.l{text-align:right}thead{display:table-header-group}tr{page-break-inside:avoid}tr.late td{background:#fde8e8}.note{margin:4px 0 6px;color:#333}.ft{margin-top:12px;color:#666;font-size:10px;border-top:1px solid #ccc;padding-top:5px}.sec{page-break-inside:auto}</style></head><body>'+
+  '<h1>تقرير أعطال الكابلات والمعدات والتحديات (الجنوب)</h1><p class="sub">تاريخ التقرير: '+td+' · المصدر: ورقة «'+H(CBL.sheet)+'» في ملف Excel · الأعطال القائمة التي لم تنتهِ</p>'+
+  '<div class="ks">'+kp('إجمالي الأعطال',all.length)+kp('أعطال الكابلات',d.cables.length)+kp('أعطال المعدات',d.equip.length)+kp('أعطال التحديات',d.chal.length)+kp('تجاوزت '+CBLATE+' يوماً',st.late)+kp('رخص صادرة / غير صادرة',st.yes+' / '+st.no)+'</div>'+
+  (st.max?'<p class="note">أطول عطل مدة: رقم <b>'+H(st.max.taskNo)+'</b> ('+H(st.max.contractor||'غير محدد')+') — <b>'+st.max.days+'</b> يوماً. الصفوف المظللة بالأحمر تجاوزت '+CBLATE+' يوماً.</p>':'')+
+  '<h2>ملخص حسب المقاول</h2><table><thead><tr><th>المقاول</th><th>الكابلات</th><th>المعدات</th><th>التحديات</th><th>الإجمالي</th><th>أطول مدة (يوم)</th></tr></thead><tbody>'+
+  (cn.length?cn.map(function(c){var b=by[c];return '<tr><td class="l">'+H(c)+'</td><td>'+b.cables+'</td><td>'+b.equip+'</td><td>'+b.chal+'</td><td><b>'+(b.cables+b.equip+b.chal)+'</b></td><td>'+(b.mx==null?'—':b.mx)+'</td></tr>'}).join(''):'<tr><td colspan="6">لا توجد أعطال</td></tr>')+'</tbody></table>';
+ K.forEach(function(k){var a=d[k],cs=CBC[k],s=cbStat(a);
+  h+='<div class="sec"><h2>'+CBN[k]+' ( '+a.length+' )</h2>';
+  if(!a.length){h+='<p class="note">لا توجد أعطال.</p></div>';return}
+  h+='<p class="note">'+(s.max?'الأطول مدة: عطل '+H(s.max.taskNo)+' ('+s.max.days+' يوماً) · ':'')+'تجاوزت '+CBLATE+' يوماً: '+s.late+(s.yes||s.no?' · الرخصة: صادرة '+s.yes+' / غير صادرة '+s.no:'')+'</p>'+
+   '<table><thead><tr><th>م</th>'+cs.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'</tr></thead><tbody>'+
+   a.map(function(f,i){return '<tr'+(f.days!=null&&f.days>CBLATE?' class="late"':'')+'><td>'+(i+1)+'</td>'+cs.map(function(c){var v=cbV(f,c[0],i);return '<td'+(/^(action|notes|contractor)$/.test(c[0])?' class="l"':'')+'>'+(v?H(v):'لا يوجد')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'});
+ h+='<div class="ft">POWER GRID INTELLIGENCE · أُنشئ بتاريخ '+td+'</div><script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>';
+ var w=null;try{w=window.open('','_blank')}catch(e){}
+ if(w){w.document.open();w.document.write(h);w.document.close();return}
+ var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);var fd=f.contentWindow.document;fd.open();fd.write(h);fd.close();setTimeout(function(){f.remove()},120000)}
 function renderTrespass(){renderPS('trespass')}
 function renderReports(){
  var card=function(ek,t,ic_){var all=S[ek],op=all.filter(isOpen);var cs={};op.forEach(function(f){var c=f.consultant||'غير محدد';cs[c]=(cs[c]||0)+1});
@@ -2507,7 +2574,7 @@ document.addEventListener('click',function(ev){
  else if(a==='maplink'){}
  else if(a.indexOf('fdadd:')===0){var fn=a.slice(6),ex=(M.fdNo[fn]||[])[0];if(ex)openForm('feeders',ex);else openForm('feeders',null,{no:fn,notes:'أُضيف من أعطال المتوسط'})}
  else if(a.indexOf('import:')===0)openImport(a.slice(7));
- else if(a==='qsync')quickSync(t);
+ else if(a==='qsync')quickSync(t);else if(a==='cblload')cbLoad();else if(a==='cblpdf')cbPdf();
  else if(a==='wmfull')wmToggleFull();
  else if(a.indexOf('wmsel:')===0){WM.sel=a.slice(6);updateMap()}
  else if(a.indexOf('wmadd:')===0)wmAdd(a.slice(6));
