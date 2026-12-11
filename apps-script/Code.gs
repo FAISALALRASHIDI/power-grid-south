@@ -27,6 +27,8 @@ function doPost(e) {
     var f = JSON.parse(r.getContentText()).fields || {};
     var role = f.role && f.role.stringValue, disabled = f.disabled && f.disabled.booleanValue;
     if (disabled || !(role === 'admin' || role === 'editor' || role === 'viewer')) return out({ error: 'not_allowed' });
+    // Google Maps link -> coordinates (short maps.app.goo.gl links are followed here, the browser cannot) (user, 11-12-2026)
+    if (body.op === 'resolve') return out(resolveMap(String(body.url || '')));
     // 3) the owner's Excel file
     var file = DriveApp.getFileById(BOOK_ID);
     var meta = { id: BOOK_ID, name: file.getName(), mimeType: file.getMimeType(), modifiedTime: file.getLastUpdated().toISOString() };
@@ -176,4 +178,32 @@ function doGet() { return out({ ok: true, app: 'POWER GRID INTELLIGENCE relay' }
 
 function out(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- Google Maps link -> {lat,lng} ---------- */
+function mapLL(u) {
+  try { u = decodeURIComponent(String(u || '')); } catch (x) { u = String(u || ''); }
+  var m = u.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) ||
+          u.match(/[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?)\s*,\s*\+?(-?\d+(?:\.\d+)?)/) ||
+          u.match(/\/place\/(-?\d+(?:\.\d+)?)\s*,\s*\+?(-?\d+(?:\.\d+)?)/) ||
+          u.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (!m) return null;
+  var la = +m[1], ln = +m[2];
+  return (isFinite(la) && isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180) ? [la, ln] : null;
+}
+function resolveMap(url) {
+  if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/i.test(url)) return { error: 'bad_url' };
+  var u = url, ll = mapLL(u);
+  for (var i = 0; i < 6 && !ll; i++) {
+    var r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' } });
+    var h = r.getAllHeaders(), loc = h.Location || h.location;
+    if (loc) { u = /^https?:/i.test(loc) ? loc : 'https://' + u.split('/')[2] + loc; ll = mapLL(u); continue; }
+    var t = r.getContentText() || '';
+    var a = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (a) { ll = [+a[1], +a[2]]; break; }
+    var b = t.match(/APP_INITIALIZATION_STATE=\[\[\[-?[\d.]+,(-?\d+\.\d+),(-?\d+\.\d+)\]/);
+    if (b) { ll = [+b[2], +b[1]]; break; }
+    break;
+  }
+  return ll ? { lat: ll[0], lng: ll[1] } : { error: 'no_coords' };
 }

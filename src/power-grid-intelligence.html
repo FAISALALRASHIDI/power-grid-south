@@ -999,6 +999,16 @@ function fieldHtml(f,v){
  }
  return '<label'+cls+'>'+lbl+inp+'</label>';
 }
+/* Google Maps link -> coordinates: a full link is read here at once, a short maps.app.goo.gl link is opened by the relay (user, 11-12-2026) */
+var MLR={};
+function mapLL(u){u=String(u||'');try{u=decodeURIComponent(u)}catch(x){}
+ var m=u.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)||u.match(/[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?)\s*,\s*\+?(-?\d+(?:\.\d+)?)/i)||u.match(/\/place\/(-?\d+(?:\.\d+)?)\s*,\s*\+?(-?\d+(?:\.\d+)?)/)||u.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+ if(!m)return null;var la=+m[1],ln=+m[2];return isFinite(la)&&isFinite(ln)&&Math.abs(la)<=90&&Math.abs(ln)<=180?[+la.toFixed(7),+ln.toFixed(7)]:null}
+function isMapLink(u){return /maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps|maps\.google\./i.test(String(u||''))}
+function mapResolve(url,cb){var p=mapLL(url);if(p){cb(p);return}if(MLR[url]){cb(MLR[url]);return}
+ if(!window.pgiMapResolve||!isMapLink(url)){cb(null);return}
+ window.pgiMapResolve(url).then(function(j){var q=j&&j.lat!=null&&isFinite(+j.lat)&&isFinite(+j.lng)?[+(+j.lat).toFixed(7),+(+j.lng).toFixed(7)]:null;if(q)MLR[url]=q;cb(q)}).catch(function(){cb(null)})}
+function mapResolveP(url){return new Promise(function(res){mapResolve(url,res)})}
 function openForm(ek,existing,pre){
  var e=E[ek],edit=!!existing,vals=existing||pre||{};
  if(ek==='zones'&&edit)vals=Object.assign({},existing,{aliases:(existing.aliases||[]).join('\n')});
@@ -1030,6 +1040,12 @@ function openForm(ek,existing,pre){
   var fEl=$('#f_feederNo');if(fEl)fEl.addEventListener('input',hint);hint();
  }
  ['district','region','location'].forEach(function(k){var el=$('#f_'+k);if(el&&e.fault){el.addEventListener('input',hint);el.addEventListener('change',hint)}});
+ if(ek==='stations'){var mu=$('#f_mapUrl');if(mu){var mst=document.createElement('div');mst.id='fmapst';mst.style.cssText='font-size:12.5px;margin-top:5px';mu.parentNode.appendChild(mst);
+  var mrun=function(){var v=mu.value.trim();if(!v){mst.textContent='';return}
+   var put=function(p){if(mu.value.trim()!==v)return;if(!p){mst.innerHTML='<span style="color:#d93025">تعذّر جلب الموقع من الرابط — تأكد أنه رابط موقع من Google Maps</span>';return}
+    var la=$('#f_lat'),ln=$('#f_lng');if(la)la.value=p[0];if(ln)ln.value=p[1];mst.innerHTML='<span style="color:#188038">✓ تم جلب الموقع: <span dir="ltr">'+p[0]+', '+p[1]+'</span></span>'};
+   if(mapLL(v)){put(mapLL(v));return}if(isMapLink(v)){mst.textContent='جارٍ جلب الموقع من الرابط…';mapResolve(v,put)}else mst.textContent=''};
+  var mtm;['input','change','paste'].forEach(function(evn){mu.addEventListener(evn,function(){clearTimeout(mtm);mtm=setTimeout(mrun,evn==='paste'?60:450)})})}} /* paste a Google Maps link -> coordinates fill in by themselves (user, 11-12-2026) */
  frm.addEventListener('submit',function(ev){ev.preventDefault();save(ek,existing,force,function(){force=true})});
 }
 function readForm(ek,existing){
@@ -1060,6 +1076,7 @@ async function save(ek,existing,force,setForce){
  if(r.errs.length){err.innerHTML='<div class="box bad"><b>تعذّر الحفظ:</b><br>'+r.errs.map(esc).join('<br>')+'</div>';return}
  if(!force&&!existing&&ek==='feeders'&&r.d.stationNo&&!M.stationById[r.d.stationNo]){err.innerHTML='<div class="box warn"><b>المحطة '+esc(r.d.stationNo)+' غير مسجلة بعد.</b><br>سيُحفظ الفيدر في قسم الفيادر ويُربط بالمحطة تلقائياً عند تسجيلها. اضغط حفظ مرة أخرى للمتابعة.</div>';setForce();return}
  if(!force&&!existing&&ek==='stations'&&/فيدر|فيادر/.test(r.d.name||'')){err.innerHTML='<div class="box warn"><b>اسم السجل يحتوي كلمة «فيدر».</b><br>إن كان هذا فيدراً فأغلق النموذج وأضفه من قسم «الفيادر». وإن كان محطة فعلاً فاضغط حفظ مرة أخرى.</div>';setForce();return}
+ if(ek==='stations'&&r.d.mapUrl&&(r.d.lat==null||r.d.lng==null)){var mp=await mapResolveP(r.d.mapUrl);if(mp){r.d.lat=mp[0];r.d.lng=mp[1]}} /* a link saved without coordinates still gets them */
  if(ek==='zones'){var zm=prepZone(r.d,existing);if(zm){err.innerHTML='<div class="box bad">'+esc(zm)+'</div>';return}}
  var id=recId(ek,r.d,existing);
  if(!existing&&(TR[ek]||[]).some(function(x){return x._id===id})){err.innerHTML='<div class="box bad">هذا السجل موجود في سلة المحذوفات. يستعيده المدير من «سلة المحذوفات» بدل إضافته من جديد.</div>';return}
@@ -2537,7 +2554,8 @@ function wmAdd(arg){var p=arg.split('|'),ek=p[0],f=wmFind(ek,p.slice(1).join('|'
  if(!WM.full){wmToggleFull();WM.autoFull=true}setTimeout(function(){var i=$('#wm_in');if(i)i.focus()},80);
  $('#wm_in').addEventListener('input',function(){var q=wmParse(this.value);if(q&&!q.err){wmSetTmp(q.p);WM.map&&WM.map.setView(q.p,Math.max(WM.map.getZoom(),15))}})}
 function wmParse(s){s=String(s||'').trim();if(!s)return null;
- if(/maps\.app\.goo\.gl|goo\.gl\//i.test(s))return {err:'الرابط المختصر لا يُقرأ هنا. افتحه في خرائط Google، اضغط مطوّلاً على المكان وانسخ الإحداثيات (مثل 24.56, 46.51) والصقها.'};
+ if(/maps\.app\.goo\.gl|goo\.gl\//i.test(s)){var sp=s.match(/https?:\/\/\S+/);sp=sp?sp[0]:s;if(MLR[sp])return {p:[+MLR[sp][0].toFixed(6),+MLR[sp][1].toFixed(6)],url:sp};
+  mapResolve(sp,function(p){var i=$('#wm_in');if(!i)return;if(p)i.dispatchEvent(new Event('input'));else{var er=$('#wm_err');if(er)er.textContent='تعذّر جلب الموقع من الرابط'}});return {err:'جارٍ جلب الموقع من الرابط…'}}
  var m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/(-?\d{1,2}\.\d{3,})\s*[,،\s]\s*(-?\d{1,3}\.\d{3,})/);
  if(!m)return {err:'لم أجد إحداثيات. الصق مثل: 24.560974, 46.514000'};
  var la=+m[1],ln=+m[2];if(la>40&&ln<30){var x=la;la=ln;ln=x}
