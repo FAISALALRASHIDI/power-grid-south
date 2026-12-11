@@ -1953,7 +1953,7 @@ function openImport(ek){
 }
 
 /* ---------- sync: one Excel file -> both LV and MV (the sheet lists the faults still open) ---------- */
-function planClose(ek,plan){var ids={};(plan.items||[]).forEach(function(i){if(i.d.taskNo)ids[i.d.taskNo]=1});return S[ek].filter(function(f){return f.source==='excel'&&isOpen(f)&&!ids[String(f.taskNo||'')]})}
+function planClose(ek,plan){var ids={};(plan.items||[]).forEach(function(i){if(i.d.taskNo)ids[i.d.taskNo]=1});return S[ek].filter(function(f){return isOpen(f)&&!ids[String(f.taskNo||'')]})} /* the program mirrors the Excel file exactly: any open fault that is not in the file is closed, whatever its source (user, 11-12-2026) */
 function planHtml(ek,plan,cl){
  var t=ek==='hv'?'الضغط المتوسط':'المنخفض';
  if(plan.err)return '<h2>'+t+'</h2><div class="box bad">'+esc(plan.err)+'</div>';
@@ -1997,7 +1997,7 @@ async function quickSync(btn){
   var X=await loadXlsx();
   sheets=openSheets(X,b64,'base64');
   var P=planSync(sheets),why='';
-  ['lv','hv'].forEach(function(k){if(P[k].plan.err)why=P[k].plan.err;var op=S[k].filter(function(f){return f.source==='excel'&&isOpen(f)}).length;if(P[k].close.length>3&&P[k].close.length>op/2)why='الملف سيُنهي '+P[k].close.length+' عطلاً دفعة واحدة — راجع قبل الاعتماد'});
+  ['lv','hv'].forEach(function(k){if(P[k].plan.err)why=P[k].plan.err;var op=S[k].filter(function(f){return isOpen(f)}).length;if(P[k].close.length>3&&P[k].close.length>op/2)why='الملف سيُنهي '+P[k].close.length+' عطلاً دفعة واحدة — راجع قبل الاعتماد'});
   if(why){openSync();renderSync(sheets,Date.now()-t0);$('#im_out').insertAdjacentHTML('afterbegin','<div class="box warn">'+esc(why)+'</div>')}
   else if(!syncCount(P)){var mt='';try{var md=drvPl(await m.callTool(DRVS,'get_file_metadata',{fileId:sv.id,excludeContentSnippets:true},{cache:false}));if(md&&md.modifiedTime){var dt=new Date(md.modifiedTime);mt=' — آخر تعديل على ملف Drive: '+dt.toLocaleDateString('en-CA')+' '+pad(dt.getHours())+':'+pad(dt.getMinutes())}}catch(e){}
    toast('البرنامج مطابق للملف، لا يوجد تغيير'+mt)}
