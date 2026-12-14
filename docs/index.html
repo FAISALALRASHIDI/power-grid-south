@@ -2229,8 +2229,19 @@ function mapCard(){var K=REFst==='ok'?kmlData():null,w=K?K.list.filter(function(
 function renderSoon(v){var t={faultdocs:'توثيق الأعطال',equipment:'المعدات',materials:'مواد المقاولين',programs:'البرامج والاعتمادات'}[v]||'';$('#main').innerHTML='<div class="ph"><div><h1>'+t+'</h1><p>قسم قيد التجهيز</p></div></div><div class="pn"><div class="empty">سنعمل على هذا القسم لاحقاً.</div></div>'}
 /* ---------- مواد المقاولين: اختيار المقاول + صور المواد المستلمة (user, 08-12-2026) ---------- */
 var MAT=null,MATF='',MATERR='';
+/* تعديل السجلات اللي فيها صور: نحفظ النسخة السابقة ثم نكتب التعديل ونسجل من عدّل (user, 14-12-2026) */
+async function saveEdit(coll,x,patch){
+ var before={};Object.keys(x).forEach(function(k){if(k!=='_id')before[k]=x[k]});
+ await db.doc('edit_history/'+db.collection('edit_history').doc().id).set({coll:coll,docId:x._id,before:before,at:now(),by:uid||''});
+ patch.editedAt=now();patch.editedBy=uid||'';
+ await db.doc(coll+'/'+x._id).update(patch);Object.assign(x,patch);await resolveNames([patch.editedBy]);
+}
+function editedTxt(x){return x.editedBy?'عدّله '+who(x.editedBy)+' · '+fmtTs(x.editedAt):''}
+function editedLine(x){return x.editedBy?'<div class="cnt" style="margin:0;color:var(--muted)">✎ '+esc(editedTxt(x))+'</div>':''}
+function changedTxt(x,patch,names){return Object.keys(patch).filter(function(k){return names[k]&&JSON.stringify(patch[k])!==JSON.stringify(x[k]==null?'':x[k])}).map(function(k){
+ return k==='photos'||k==='fileId'?names[k]:names[k]+' ('+(String(x[k]==null?'':x[k])||'فاضي')+' ← '+(String(patch[k])||'فاضي')+')'}).join('، ')}
 function matCos(){return (S.contractors||[]).map(function(c){return String(c.name||'').trim()}).filter(Boolean).sort(function(a,b){return a.localeCompare(b,'ar')})}
-async function matLoad(){MATERR='';try{var sn=await db.collection('materials').orderBy('createdAt','desc').limit(80).get();MAT=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){MAT=MAT||[];MATERR=(e&&(e.message||e.code))||'error'}if(view==='materials')renderMaterials()}
+async function matLoad(){MATERR='';try{var sn=await db.collection('materials').orderBy('createdAt','desc').limit(80).get();MAT=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted});await resolveNames(MAT.map(function(x){return x.editedBy}))}catch(e){MAT=MAT||[];MATERR=(e&&(e.message||e.code))||'error'}if(view==='materials')renderMaterials()}
 function renderMaterials(){
  if(MAT===null&&db){$('#main').innerHTML='<div class="ph"><div><h1>مواد المقاولين</h1><p>جارٍ التحميل…</p></div></div>';matLoad();return}
  var L=(MAT||[]).filter(function(x){return !MATF||x.contractor===MATF}),cos=matCos();
@@ -2242,30 +2253,33 @@ function renderMaterials(){
   (L.length?'<div class="mt-g">'+L.map(function(x){var ph=x.photos||[];return '<div class="pn mt-c"><div class="mt-h"><b>'+esc(x.contractor)+'</b><span class="mono">'+esc(dmy(x.date))+'</span></div>'+
    (x.note?'<div class="mt-n">'+esc(x.note)+'</div>':'')+
    '<div class="mt-t">'+ph.map(function(u,i){return /^data:image\//.test(u)?'<img src="'+u+'" alt="صورة '+(i+1)+'" data-mt="'+esc(x._id)+'|'+i+'">':''}).join('')+'</div>'+
-   '<div class="mt-f"><span>'+ph.length+' صورة</span>'+(isAdmin?'<button class="btn" data-mtdel="'+esc(x._id)+'">حذف</button>':'')+'</div></div>'}).join('')+'</div>'
+   editedLine(x)+'<div class="mt-f"><span>'+ph.length+' صورة</span><span style="display:flex;gap:6px">'+(canWrite?'<button class="btn" data-mtedit="'+esc(x._id)+'">تعديل</button>':'')+(isAdmin?'<button class="btn" data-mtdel="'+esc(x._id)+'">حذف</button>':'')+'</span></div></div>'}).join('')+'</div>'
    :'<div class="pn"><div class="empty">لا توجد سجلات بعد'+(canWrite?'. اضغط «إضافة مواد» واختر المقاول وارفع صور المواد.':'.')+'</div></div>');
  $('#mt_f').onchange=function(){MATF=this.value;renderMaterials()};
  if($('#mt_add'))$('#mt_add').onclick=openMatAdd;
  $('#main').querySelectorAll('[data-mt]').forEach(function(im){im.onclick=function(){var p=im.dataset.mt.split('|'),x=(MAT||[]).find(function(r){return r._id===p[0]});if(!x)return;
   openModal('<header><div><h1>'+esc(x.contractor)+'</h1><p>'+esc(dmy(x.date))+' · صورة '+(+p[1]+1)+' من '+x.photos.length+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header><div class="mt-big"><img src="'+x.photos[+p[1]]+'" alt=""></div>')}});
+ $('#main').querySelectorAll('[data-mtedit]').forEach(function(b){b.onclick=function(){var x=(MAT||[]).find(function(r){return r._id===b.dataset.mtedit});if(x)openMatAdd(x)}});
  $('#main').querySelectorAll('[data-mtdel]').forEach(function(b){b.onclick=function(){var id=b.dataset.mtdel;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد الحذف';b.classList.add('pri');return}
   b.disabled=true;db.doc('materials/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){MAT=MAT.filter(function(r){return r._id!==id});logOp('حذف',{one:'مواد مقاول'},id);toast('تم الحذف');renderMaterials()}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
 }
 function matShrink(file,max,q){return new Promise(function(res,rej){var fr=new FileReader();fr.onerror=function(){rej(new Error('تعذّرت قراءة الصورة'))};fr.onload=function(){var im=new Image();im.onerror=function(){rej(new Error('الملف ليس صورة صالحة'))};im.onload=function(){
  var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.src=fr.result};fr.readAsDataURL(file)})}
-function openMatAdd(){var cos=matCos(),P=[];
+function openMatAdd(x){var cos=matCos(),P=x?(x.photos||[]).slice():[];
+ if(x&&x.contractor&&cos.indexOf(x.contractor)<0)cos.push(x.contractor);
  if(!cos.length){toast('أضف المقاولين أولاً من قسم المقاولين',1);return}
  var t=new Date(),today=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
- openModal('<header><div><h1>إضافة مواد مقاول</h1><p>اختر المقاول وارفع صور المواد التي أخذها</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
-  '<div class="fg"><label><span>المقاول</span><select id="mt_co"><option value="">— اختر المقاول —</option>'+cos.map(function(c){return '<option'+(c===MATF?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>'+
-  '<label><span>التاريخ</span><input type="date" id="mt_d" value="'+today+'"></label>'+
-  '<label class="full"><span>ملاحظة (اختياري)</span><input id="mt_n" placeholder="مثال: كيابل 4×185 — 30 متر"></label>'+
+ openModal('<header><div><h1>'+(x?'تعديل':'إضافة')+' مواد مقاول</h1><p>اختر المقاول وارفع صور المواد التي أخذها</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label><span>المقاول</span><select id="mt_co"><option value="">— اختر المقاول —</option>'+cos.map(function(c){return '<option'+(c===(x?x.contractor:MATF)?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>'+
+  '<label><span>التاريخ</span><input type="date" id="mt_d" value="'+esc(x?x.date:today)+'"></label>'+
+  '<label class="full"><span>ملاحظة (اختياري)</span><input id="mt_n" placeholder="مثال: كيابل 4×185 — 30 متر" value="'+esc(x&&x.note||'')+'"></label>'+
   '<label class="full"><span>صور المواد (حتى 6 صور)</span><input type="file" id="mt_p" accept="image/*" multiple></label>'+
   '<div class="full mt-t" id="mt_pv"></div></div>'+
   '<div class="ft"><button class="btn pri" id="mt_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="mt_m"></div>');
  var show=function(){$('#mt_pv').innerHTML=P.map(function(u,i){return '<span class="mt-pv"><img src="'+u+'" alt=""><button class="x" data-rm="'+i+'" aria-label="إزالة">'+ic('x')+'</button></span>'}).join('');
   $('#mt_pv').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rm,1);show()}})};
+ if(x)show();
  $('#mt_p').onchange=async function(){var fs2=[].slice.call(this.files||[]),m=$('#mt_m');this.value='';
   if(P.length+fs2.length>6){m.textContent='الحد 6 صور في السجل الواحد';fs2=fs2.slice(0,Math.max(0,6-P.length))}
   m.textContent='جارٍ تجهيز الصور…';try{for(var i=0;i<fs2.length;i++)P.push(await matShrink(fs2[i],1280,0.7));m.textContent=''}catch(e){m.textContent=e.message}show()};
@@ -2275,13 +2289,17 @@ function openMatAdd(){var cos=matCos(),P=[];
   if(size()>900000){m.textContent='جارٍ تصغير الصور…';for(var i=0;i<P.length;i++){var im=new Image();im.src=P[i];await new Promise(function(r){im.onload=r});var c=document.createElement('canvas'),k=Math.min(1,900/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);P[i]=c.toDataURL('image/jpeg',0.55)}}
   if(size()>900000){m.textContent='الصور كبيرة جداً لسجل واحد، قسّمها على سجلين';return}
   b.disabled=true;m.textContent='جارٍ الحفظ…';
+  if(x){try{var pt={contractor:co,date:$('#mt_d').value||x.date,note:$('#mt_n').value.trim(),photos:P.slice()},ch=changedTxt(x,pt,{contractor:'المقاول',date:'التاريخ',note:'الملاحظة',photos:'الصور'});
+    if(!ch){closeModal();toast('ما تغيّر شي');return}
+    await saveEdit('materials',x,pt);logOp('تعديل',{one:'مواد مقاول'},co+' · '+ch);closeModal();toast('تم التعديل');renderMaterials()}
+   catch(e){b.disabled=false;m.textContent='تعذّر التعديل: '+((e&&e.message)||'')}return}
   try{var d={contractor:co,date:$('#mt_d').value||today,note:$('#mt_n').value.trim(),photos:P.slice(),createdAt:now(),createdBy:uid||''},id=db.collection('materials').doc().id;
    await db.doc('materials/'+id).set(d);d._id=id;MAT=[d].concat(MAT||[]);logOp('إضافة',{one:'مواد مقاول'},co+' · '+P.length+' صورة');closeModal();toast('تم حفظ مواد '+co);renderMaterials()}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
 }
 /* ---------- البرامج والاعتمادات: ملف PDF + عنوان + رقم مهمة، يُحفظ مقسّماً في قاعدة البيانات (user, 08-12-2026) ---------- */
 var PRG=null,PRGQ='',PRGERR='',PRGCH=700000;
-async function prgLoad(){PRGERR='';try{var sn=await db.collection('programs').orderBy('createdAt','desc').limit(300).get();PRG=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){PRG=PRG||[];PRGERR=(e&&(e.message||e.code))||'error'}if(view==='programs')renderPrograms()}
+async function prgLoad(){PRGERR='';try{var sn=await db.collection('programs').orderBy('createdAt','desc').limit(300).get();PRG=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted});await resolveNames(PRG.map(function(x){return x.editedBy}))}catch(e){PRG=PRG||[];PRGERR=(e&&(e.message||e.code))||'error'}if(view==='programs')renderPrograms()}
 /* PDF + Excel + صور (user, 09-12-2026) */
 var PRGMIME={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',heic:'image/heic',heif:'image/heif'};
 function prgExt(name){var m=/\.([a-z0-9]+)$/i.exec(String(name||''));return m?m[1].toLowerCase():''}
@@ -2301,9 +2319,9 @@ function renderPrograms(){
  prgBind();
 }
 function prgList(L){return L.length?'<div class="tw"><table class="t"><thead><tr><th>رقم المهمة</th><th>العنوان</th><th>الملف</th><th>تاريخ الإضافة</th><th></th></tr></thead><tbody>'+
- L.map(function(x){return '<tr><td class="mono">'+esc(x.taskNo)+'</td><td>'+esc(x.title)+'</td><td class="mono" style="font-size:12px">'+esc((prgKind(x)?prgKind(x)+' · ':'')+prgSize(x.size||0))+'</td><td class="mono">'+esc(fmtTs(x.createdAt).slice(0,10))+'</td><td style="white-space:nowrap"><button class="btn pri" data-pgo="'+esc(x._id)+'">فتح</button> <button class="btn" data-pgd="'+esc(x._id)+'">تحميل</button>'+(isAdmin?' <button class="btn" data-pgx="'+esc(x._id)+'">حذف</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'
+ L.map(function(x){return '<tr><td class="mono">'+esc(x.taskNo)+'</td><td>'+esc(x.title)+editedLine(x)+'</td><td class="mono" style="font-size:12px">'+esc((prgKind(x)?prgKind(x)+' · ':'')+prgSize(x.size||0))+'</td><td class="mono">'+esc(fmtTs(x.createdAt).slice(0,10))+'</td><td style="white-space:nowrap"><button class="btn pri" data-pgo="'+esc(x._id)+'">فتح</button> <button class="btn" data-pgd="'+esc(x._id)+'">تحميل</button>'+(canWrite?' <button class="btn" data-pge="'+esc(x._id)+'">تعديل</button>':'')+(isAdmin?' <button class="btn" data-pgx="'+esc(x._id)+'">حذف</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'
  :'<div class="pn"><div class="empty">'+(PRGQ?'لا توجد نتائج لهذا البحث.':'لا توجد برامج بعد'+(canWrite?'. اضغط «إضافة برنامج» وارفع الملف (PDF أو Excel أو صورة) مع العنوان ورقم المهمة.':'.'))+'</div></div>'}
-async function prgBlob(x){var sn=await db.collection('program_files').where('pid','==',x._id).get(),P=sn.docs.map(function(d){return d.data()}).sort(function(a,b){return a.part-b.part});
+async function prgBlob(x){var sn=await db.collection('program_files').where('pid','==',x.fileId||x._id).get(),P=sn.docs.map(function(d){return d.data()}).sort(function(a,b){return a.part-b.part});
  if(P.length!==x.parts)throw new Error('الملف غير مكتمل');var b64s=P.map(function(p){return p.data}).join(''),bin=atob(b64s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:prgMime(x)})}
 function prgBind(){
  var get=function(id){return (PRG||[]).find(function(r){return r._id===id})};
@@ -2315,28 +2333,35 @@ function prgBind(){
    setTimeout(function(){URL.revokeObjectURL(url)},120000)}
   catch(e){if(w)w.close();toast('تعذّر فتح الملف: '+((e&&e.message)||''),1)}
   b.disabled=false;b.textContent=t0}});
+ $('#main').querySelectorAll('[data-pge]').forEach(function(b){b.onclick=function(){var x=get(b.dataset.pge);if(x)openPrgAdd(x)}});
  $('#main').querySelectorAll('[data-pgx]').forEach(function(b){b.onclick=function(){var id=b.dataset.pgx;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد الحذف';b.classList.add('pri');return}
   b.disabled=true;db.doc('programs/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){PRG=PRG.filter(function(r){return r._id!==id});logOp('حذف',{one:'برنامج'},id);toast('تم الحذف');renderPrograms()}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
 }
-function openPrgAdd(){var F=null;
- openModal('<header><div><h1>إضافة برنامج</h1><p>ملف PDF أو Excel أو صورة مع العنوان ورقم المهمة</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
-  '<div class="fg"><label><span>رقم المهمة</span><input id="pg_t" inputmode="numeric" dir="ltr"></label>'+
-  '<label><span>العنوان</span><input id="pg_n" placeholder="مثال: برنامج صيانة فيدر 8124"></label>'+
-  '<label class="full"><span>الملف: PDF أو Excel أو صورة (حتى 15 م.ب)</span><input type="file" id="pg_f" accept="application/pdf,.pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,image/*"></label></div>'+
+function openPrgAdd(x){var F=null;
+ openModal('<header><div><h1>'+(x?'تعديل':'إضافة')+' برنامج</h1><p>ملف PDF أو Excel أو صورة مع العنوان ورقم المهمة</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label><span>رقم المهمة</span><input id="pg_t" inputmode="numeric" dir="ltr" value="'+esc(x&&x.taskNo||'')+'"></label>'+
+  '<label><span>العنوان</span><input id="pg_n" placeholder="مثال: برنامج صيانة فيدر 8124" value="'+esc(x&&x.title||'')+'"></label>'+
+  '<label class="full"><span>'+(x?'ملف جديد (اتركه فاضي إذا الملف صحيح)':'الملف: PDF أو Excel أو صورة (حتى 15 م.ب)')+'</span><input type="file" id="pg_f" accept="application/pdf,.pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,image/*"></label></div>'+
   '<div class="ft"><button class="btn pri" id="pg_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="pg_m"></div>');
  $('#pg_f').onchange=function(){var f=this.files&&this.files[0],m=$('#pg_m');F=null;m.textContent='';if(!f)return;
   if(!prgKind({name:f.name,type:f.type})){m.textContent='اختر ملف PDF أو Excel أو صورة';return}
   if(f.size>15*1048576){m.textContent='الملف أكبر من 15 م.ب';return}
   F=f;m.textContent=f.name+' · '+prgSize(f.size);if(!$('#pg_n').value.trim())$('#pg_n').value=f.name.replace(/\.[a-z0-9]+$/i,'')};
  $('#pg_sv').onclick=async function(){var m=$('#pg_m'),b=this,tn=nd($('#pg_t').value).trim(),ti=$('#pg_n').value.trim();
-  if(!tn){m.textContent='اكتب رقم المهمة';return}if(!ti){m.textContent='اكتب العنوان';return}if(!F){m.textContent='اختر الملف';return}
-  if((PRG||[]).some(function(x){return String(x.taskNo)===tn})&&b.dataset.dup!=='1'){b.dataset.dup='1';m.textContent='يوجد برنامج بنفس رقم المهمة. اضغط «حفظ» مرة ثانية للإضافة على أي حال.';return}
+  if(!tn){m.textContent='اكتب رقم المهمة';return}if(!ti){m.textContent='اكتب العنوان';return}if(!F&&!x){m.textContent='اختر الملف';return}
+  if((PRG||[]).some(function(r){return r!==x&&String(r.taskNo)===tn})&&b.dataset.dup!=='1'){b.dataset.dup='1';m.textContent='يوجد برنامج بنفس رقم المهمة. اضغط «حفظ» مرة ثانية للإضافة على أي حال.';return}
+  if(x&&!F){b.disabled=true;try{var pt={taskNo:tn,title:ti},ch=changedTxt(x,pt,{taskNo:'رقم المهمة',title:'العنوان'});
+    if(!ch){closeModal();toast('ما تغيّر شي');return}
+    await saveEdit('programs',x,pt);logOp('تعديل',{one:'برنامج'},tn+' · '+ch);closeModal();toast('تم التعديل');renderPrograms()}
+   catch(e){b.disabled=false;m.textContent='تعذّر التعديل: '+((e&&e.message)||'')}return}
   b.disabled=true;m.textContent='جارٍ رفع الملف…';
   try{var buf=await F.arrayBuffer(),a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));
    var kd=prgKind({name:F.name,type:F.type});if(kd==='PDF'&&s.slice(0,5)!=='%PDF-')throw new Error('الملف ليس PDF صالحاً');if(prgExt(F.name)==='xlsx'&&s.slice(0,2)!=='PK')throw new Error('الملف ليس Excel صالحاً');
    var b64=btoa(s),parts=Math.ceil(b64.length/PRGCH),id=db.collection('programs').doc().id;
    for(var k=0;k<parts;k++){m.textContent='جارٍ رفع الملف… '+Math.round(k/parts*100)+'%';await db.doc('program_files/'+id+'_'+k).set({pid:id,part:k,data:b64.slice(k*PRGCH,(k+1)*PRGCH)})}
+   if(x){var pf={taskNo:tn,title:ti,name:F.name,size:F.size,mime:F.type||PRGMIME[prgExt(F.name)]||'application/octet-stream',parts:parts,fileId:id},chf=changedTxt(x,pf,{taskNo:'رقم المهمة',title:'العنوان',fileId:'الملف'});
+    await saveEdit('programs',x,pf);logOp('تعديل',{one:'برنامج'},tn+' · '+chf);closeModal();toast('تم التعديل');renderPrograms();return}
    var d={taskNo:tn,title:ti,name:F.name,size:F.size,mime:F.type||PRGMIME[prgExt(F.name)]||'application/octet-stream',parts:parts,createdAt:now(),createdBy:uid||''};
    await db.doc('programs/'+id).set(d);d._id=id;PRG=[d].concat(PRG||[]);logOp('إضافة',{one:'برنامج'},tn+' · '+ti);closeModal();toast('تم حفظ البرنامج '+tn);renderPrograms()}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
@@ -2348,7 +2373,7 @@ var PS={
  faultdocs:{t:'توثيق الأعطال',one:'توثيق عطل',sub:'توثيق الأعطال برقم العطل مع الملاحظات والصور',note:1}};
 var PSD={},PSQ={},PSERR={};
 var PSEQ=['مولد','بكرات']; /* المعدات = مولدات وبكرات (user, 09-12-2026) */
-async function psLoad(v){PSERR[v]='';try{var sn=await db.collection(v).orderBy('createdAt','desc').limit(300).get();PSD[v]=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted})}catch(e){PSD[v]=PSD[v]||[];PSERR[v]=(e&&(e.message||e.code))||'error'}if(view===v)renderPS(v)}
+async function psLoad(v){PSERR[v]='';try{var sn=await db.collection(v).orderBy('createdAt','desc').limit(300).get();PSD[v]=sn.docs.map(function(d){var x=d.data();x._id=d.id;return x}).filter(function(x){return !x.deleted});await resolveNames(PSD[v].map(function(x){return x.editedBy}))}catch(e){PSD[v]=PSD[v]||[];PSERR[v]=(e&&(e.message||e.code))||'error'}if(view===v)renderPS(v)}
 function psFault(no){no=String(no||'').trim();if(!no)return null;var r=null;['lv','hv'].forEach(function(k){if(!r){var f=(S[k]||[]).filter(function(x){return String(x.taskNo||x.faultNo)===no})[0];if(f)r={k:k,f:f}}});return r}
 function psFaultTxt(no){var r=psFault(no);if(!r)return '';var f=r.f;return (r.k==='hv'?'متوسط · رئيسية '+(f.feederNo||'—'):'منخفض · محطة '+(f.stationNo||'—'))+(f.contractor?' · '+f.contractor:'')}
 function renderPS(v){var c=PS[v];
@@ -2363,30 +2388,32 @@ function renderPS(v){var c=PS[v];
    (x.equipType?'<div class="mt-n"><b>نوع المعدة:</b> '+esc(x.equipType)+'</div>':'')+
    (x.note?'<div class="mt-n"><b>ملاحظات:</b> '+esc(x.note)+'</div>':'')+
    '<div class="mt-t">'+ph.map(function(u,i){return /^data:image\//.test(u)?'<img src="'+u+'" alt="صورة '+(i+1)+'" data-ps="'+esc(x._id)+'|'+i+'">':''}).join('')+'</div>'+
-   '<div class="mt-f"><span>'+ph.length+' صورة</span>'+(isAdmin?'<button class="btn" data-psdel="'+esc(x._id)+'">حذف</button>':'')+'</div></div>'}).join('')+'</div>'
+   editedLine(x)+'<div class="mt-f"><span>'+ph.length+' صورة</span><span style="display:flex;gap:6px">'+(canWrite?'<button class="btn" data-psedit="'+esc(x._id)+'">تعديل</button>':'')+(isAdmin?'<button class="btn" data-psdel="'+esc(x._id)+'">حذف</button>':'')+'</span></div></div>'}).join('')+'</div>'
    :'<div class="pn"><div class="empty">'+(q?'لا توجد سجلات بهذا الرقم.':'لا توجد سجلات بعد'+(canWrite?'. اضغط «إضافة» واكتب رقم العطل وارفع الصور.':'.'))+'</div></div>');
  var qi=$('#ps_q');qi.oninput=function(){PSQ[v]=this.value;var p=this.selectionStart;renderPS(v);var n=$('#ps_q');n.focus();try{n.setSelectionRange(p,p)}catch(e){}};
  if($('#ps_add'))$('#ps_add').onclick=function(){openPSAdd(v)};
  $('#main').querySelectorAll('[data-ps]').forEach(function(im){im.onclick=function(){var p=im.dataset.ps.split('|'),x=(PSD[v]||[]).find(function(r){return r._id===p[0]});if(!x)return;
   openModal('<header><div><h1>رقم العطل '+esc(x.faultNo)+'</h1><p>'+esc(dmy(x.date))+' · صورة '+(+p[1]+1)+' من '+x.photos.length+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header><div class="mt-big"><img src="'+x.photos[+p[1]]+'" alt=""></div>')}});
+ $('#main').querySelectorAll('[data-psedit]').forEach(function(b){b.onclick=function(){var x=(PSD[v]||[]).find(function(r){return r._id===b.dataset.psedit});if(x)openPSAdd(v,x)}});
  $('#main').querySelectorAll('[data-psdel]').forEach(function(b){b.onclick=function(){var id=b.dataset.psdel;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد الحذف';b.classList.add('pri');return}
   b.disabled=true;db.doc(v+'/'+id).update({deleted:true,deletedAt:now(),deletedBy:uid||''}).then(function(){PSD[v]=PSD[v].filter(function(r){return r._id!==id});logOp('حذف',{one:c.one},id);toast('تم الحذف');renderPS(v)}).catch(function(e){b.disabled=false;toast('تعذّر الحذف: '+((e&&e.message)||''),1)})}});
 }
-function openPSAdd(v){var c=PS[v],P=[];
+function openPSAdd(v,x){var c=PS[v],P=x?(x.photos||[]).slice():[];
  var t=new Date(),today=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
- openModal('<header><div><h1>إضافة '+c.one+'</h1><p>'+c.sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
-  '<div class="fg"><label><span>رقم العطل</span><input id="ps_no" inputmode="numeric" class="mono" placeholder="مثال: 53073656"></label>'+
-  '<label><span>التاريخ</span><input type="date" id="ps_d" value="'+today+'"></label>'+
+ openModal('<header><div><h1>'+(x?'تعديل ':'إضافة ')+c.one+'</h1><p>'+c.sub+'</p></div><button class="x" data-act="close" aria-label="إغلاق">'+ic('x')+'</button></header>'+
+  '<div class="fg"><label><span>رقم العطل</span><input id="ps_no" inputmode="numeric" class="mono" placeholder="مثال: 53073656" value="'+esc(x&&x.faultNo||'')+'"></label>'+
+  '<label><span>التاريخ</span><input type="date" id="ps_d" value="'+esc(x?x.date:today)+'"></label>'+
   '<div class="full cnt" id="ps_ft" style="margin:0"></div>'+
-  (c.eq?'<label class="full"><span>نوع المعدة (اختياري)</span><input id="ps_eq" list="ps_eql" placeholder="اختر أو اكتب نوع المعدة"><datalist id="ps_eql">'+PSEQ.map(function(e){return '<option value="'+esc(e)+'">'}).join('')+'</datalist></label>':'')+
-  (c.note?'<label class="full"><span>ملاحظات</span><textarea id="ps_n" rows="3" placeholder="اكتب الملاحظات"></textarea></label>':'')+
+  (c.eq?'<label class="full"><span>نوع المعدة (اختياري)</span><input id="ps_eq" list="ps_eql" placeholder="اختر أو اكتب نوع المعدة" value="'+esc(x&&x.equipType||'')+'"><datalist id="ps_eql">'+PSEQ.map(function(e){return '<option value="'+esc(e)+'">'}).join('')+'</datalist></label>':'')+
+  (c.note?'<label class="full"><span>ملاحظات</span><textarea id="ps_n" rows="3" placeholder="اكتب الملاحظات">'+esc(x&&x.note||'')+'</textarea></label>':'')+
   '<label class="full"><span>الصور (حتى 6 صور)</span><input type="file" id="ps_p" accept="image/*" multiple></label>'+
   '<div class="full mt-t" id="ps_pv"></div></div>'+
   '<div class="ft"><button class="btn pri" id="ps_sv">حفظ</button><span class="sp"></span><button class="btn" data-act="close">إلغاء</button></div><div class="cnt" id="ps_m"></div>');
  $('#ps_no').oninput=function(){var s=psFaultTxt(nd(this.value).trim());$('#ps_ft').textContent=s?'العطل في البرنامج: '+s:''};
  var show=function(){$('#ps_pv').innerHTML=P.map(function(u,i){return '<span class="mt-pv"><img src="'+u+'" alt=""><button class="x" data-rm="'+i+'" aria-label="إزالة">'+ic('x')+'</button></span>'}).join('');
   $('#ps_pv').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){P.splice(+b.dataset.rm,1);show()}})};
+ if(x){show();$('#ps_no').oninput.call($('#ps_no'))}
  $('#ps_p').onchange=async function(){var fs2=[].slice.call(this.files||[]),m=$('#ps_m');this.value='';
   if(P.length+fs2.length>6){m.textContent='الحد 6 صور في السجل الواحد';fs2=fs2.slice(0,Math.max(0,6-P.length))}
   m.textContent='جارٍ تجهيز الصور…';try{for(var i=0;i<fs2.length;i++)P.push(await matShrink(fs2[i],1280,0.7));m.textContent=''}catch(e){m.textContent=e.message}show()};
@@ -2396,6 +2423,11 @@ function openPSAdd(v){var c=PS[v],P=[];
   if(size()>900000){m.textContent='جارٍ تصغير الصور…';for(var i=0;i<P.length;i++){var im=new Image();im.src=P[i];await new Promise(function(r){im.onload=r});var cv=document.createElement('canvas'),k=Math.min(1,900/Math.max(im.width,im.height));cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);P[i]=cv.toDataURL('image/jpeg',0.55)}}
   if(size()>900000){m.textContent='الصور كبيرة جداً لسجل واحد، قسّمها على سجلين';return}
   b.disabled=true;m.textContent='جارٍ الحفظ…';
+  if(x){try{var pt={faultNo:no,date:$('#ps_d').value||x.date,photos:P.slice()};if(c.eq)pt.equipType=eq;if(c.note)pt.note=note;
+    var ch=changedTxt(x,pt,{faultNo:'رقم العطل',date:'التاريخ',equipType:'نوع المعدة',note:'الملاحظات',photos:'الصور'});
+    if(!ch){closeModal();toast('ما تغيّر شي');return}
+    await saveEdit(v,x,pt);logOp('تعديل',{one:c.one},no+' · '+ch);closeModal();toast('تم التعديل');renderPS(v)}
+   catch(e){b.disabled=false;m.textContent='تعذّر التعديل: '+((e&&e.message)||'')}return}
   try{var d={faultNo:no,date:$('#ps_d').value||today,photos:P.slice(),createdAt:now(),createdBy:uid||''};if(c.eq&&eq)d.equipType=eq;if(c.note)d.note=note;
    var id=db.collection(v).doc().id;await db.doc(v+'/'+id).set(d);d._id=id;PSD[v]=[d].concat(PSD[v]||[]);logOp('إضافة',{one:c.one},no+' · '+P.length+' صورة');closeModal();toast('تم الحفظ');renderPS(v)}
   catch(e){b.disabled=false;m.textContent='تعذّر الحفظ: '+((e&&e.message)||'')}};
