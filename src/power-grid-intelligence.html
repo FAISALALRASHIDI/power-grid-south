@@ -2491,7 +2491,7 @@ function openCoDone(name){var b=coDoneRows(name),tx=buildCoDone(b);
   '<div class="fg"><label class="full"><span>نص التقرير (يمكنك تعديله قبل النسخ)</span><textarea id="rp_x" class="rpt" dir="rtl" rows="16"></textarea></label></div>'+
   '<div class="ft"><button class="btn pri" id="rp_cp">نسخ التقرير</button><a class="btn" id="rp_wa" target="_blank" rel="noopener">إرسال عبر واتساب</a><span class="sp"></span><button class="btn" data-act="close">إغلاق</button></div><div class="cnt" id="rp_m"></div>'+
   (isAdmin?'<div class="box" id="cd_arc"><h2>المنجزة من ملف الشركة</h2><div class="fg"><label><span>الشهر (اختياري)</span><input type="month" id="cd_m"></label></div><div class="ft"><button class="btn" id="cd_go">عرض</button></div><div id="cd_out"></div></div>':''));
- if(isAdmin)$('#cd_go').onclick=function(){closedShow(name)};
+ if(isAdmin){$('#cd_go').onclick=function(){closedShow(name)};closedShow(name)} /* v42 (user, 14-12-2026): admin sees the company's completed faults as soon as the report opens */
  $('#rp_x').value=tx;$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent(tx);
  $('#rp_x').addEventListener('input',function(){$('#rp_wa').href='https://wa.me/?text='+encodeURIComponent($('#rp_x').value)});
  $('#rp_cp').onclick=async function(){var ta=$('#rp_x'),m=$('#rp_m');try{await navigator.clipboard.writeText(ta.value);m.textContent='تم النسخ'}catch(x){ta.focus();ta.select();m.textContent='حدّد النص وانسخه يدوياً'}};
