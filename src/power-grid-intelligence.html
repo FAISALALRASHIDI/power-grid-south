@@ -1517,7 +1517,8 @@ async function rmPhoto(id,pid){
 }
 
 /* ---------- roles, trash, backups, users ---------- */
-var COLS=['stations','feeders','contractors','faults_lv','faults_hv','zones','fault_types','log'];
+var COLS=['stations','feeders','contractors','faults_lv','faults_hv','zones','fault_types','log','materials','trespass','equipment','faultdocs','programs','program_files','edit_history'];
+var BKMAX=20000000; /* حد الملف الواحد: الوسيط لا يقبل أكثر من 50 م.ب، فالنسخة الكبيرة تنقسم (user, 14-12-2026) */
 var ROLE_T={admin:'مدير',editor:'محرر',viewer:'مشاهد'};
 var TR={stations:[],feeders:[],contractors:[],lv:[],hv:[],zones:[],types:[]};
 var BKN={},BKSETF=null;
@@ -1585,8 +1586,23 @@ async function makeBackup(note,kind){
  COLS.forEach(function(c){counts[c]=cols[c].length;total+=cols[c].length});
  var hash=await sha(JSON.stringify(data));
  var file={format:'pgi-backup',version:1,app:'POWER GRID INTELLIGENCE',createdAt:now(),createdBy:uid||'',kind:kind||'manual',note:note||'',counts:counts,total:total,assetCount:assets.length,assetsMissing:miss,sha256:hash,schema:schemaInfo(),data:data};
- return {file:file,text:JSON.stringify(file),total:total};
+ var text=JSON.stringify(file);
+ return {file:file,text:text,total:total,parts:text.length>BKMAX&&!assets.length?await splitBackup(file):[text]};
 }
+/* كل جزء ملف نسخة صالح وحده (أعداده وبصمته)، ويُستعاد جزءاً جزءاً */
+async function splitBackup(file){
+ var sets=[],cur={},size=0;
+ COLS.forEach(function(c){file.data.collections[c].forEach(function(r){var n=JSON.stringify(r).length;
+  if(size&&size+n>BKMAX*0.9){sets.push(cur);cur={};size=0}
+  (cur[c]=cur[c]||[]).push(r);size+=n})});
+ sets.push(cur);
+ var out=[];
+ for(var i=0;i<sets.length;i++){var data={collections:sets[i],assets:[]},counts={},total=0;
+  Object.keys(sets[i]).forEach(function(c){counts[c]=sets[i][c].length;total+=counts[c]});
+  out.push(JSON.stringify(Object.assign({},file,{counts:counts,total:total,part:{n:i+1,of:sets.length},sha256:await sha(JSON.stringify(data)),data:data})))}
+ return out;
+}
+function bkName(stamp,i,n){return 'pgi-backup-'+stamp+(n>1?'-part'+(i+1)+'of'+n:'')+'.json'}
 /* website: one automatic backup a day to the owner's Google Drive, taken when an admin has the site open (user, 02-12-2026) */
 var AUTOBK=0;
 async function autoBackup(){
@@ -1602,7 +1618,9 @@ async function storeBackup(b,note){
  var rec={ts:b.file.createdAt,by:uid||'',kind:b.file.kind,note:note||'',counts:b.file.counts,total:b.total,assetCount:b.file.assetCount,sha256:b.file.sha256,size:b.text.length,status:'ok'};
  try{
   if(typeof window.pgiDriveBackup==='function'){ /* website: the file goes to the owner's Google Drive (user, 02-12-2026) */
-   var dv=await window.pgiDriveBackup('pgi-backup-'+fileStamp()+'.json',b.text);rec.drive={fileId:dv.fileId,name:dv.name};rec.size=dv.size||rec.size;
+   var stamp=fileStamp(),P=b.parts,sz=0;
+   for(var i=0;i<P.length;i++){var dv=await window.pgiDriveBackup(bkName(stamp,i,P.length),P[i]);if(!i)rec.drive={fileId:dv.fileId,name:dv.name};sz+=dv.size||P[i].length}
+   rec.size=sz;if(P.length>1)rec.parts=P.length;
   }else{
    if(!ASSETS)throw new Error('no assets');
    var up=await ASSETS.upload(new Blob([b.text],{type:'application/json'}));rec.assetId=up.id;
@@ -1643,7 +1661,8 @@ async function planRestore(f){
   var cm={};cur[c].forEach(function(x){cm[x.id]=cj(x.data)});
   var bm={},p={add:[],same:0,diff:[],only:[]};
   ((f.data.collections[c])||[]).forEach(function(x){bm[x.id]=1;if(!(x.id in cm))p.add.push(x);else if(cm[x.id]===cj(x.data))p.same++;else p.diff.push(x)});
-  Object.keys(cm).forEach(function(id){if(!(id in bm))p.only.push(id)});
+  /* النسخة القديمة أو الجزء لا يحذف شيئاً من قسم غير موجود فيه */
+  if(!f.part&&f.data.collections[c])Object.keys(cm).forEach(function(id){if(!(id in bm))p.only.push(id)});
   plan[c]=p;
  });
  return plan;
@@ -1709,7 +1728,7 @@ async function startRestore(text,label){
  var plan=await planRestore(v.file);PEND={file:v.file,plan:plan};
  var rows='',tAdd=0,tDiff=0,tOnly=0;
  COLS.forEach(function(c){var p=plan[c];tAdd+=p.add.length;tDiff+=p.diff.length;tOnly+=(c==='log'?0:p.only.length);rows+='<tr><td>'+esc(c)+'</td><td>'+p.add.length+'</td><td>'+p.same+'</td><td>'+p.diff.length+'</td><td>'+(c==='log'?'—':p.only.length)+'</td></tr>'});
- box.innerHTML='<div class="box ok"><h2>الملف سليم</h2><div>'+esc(label||'')+' · أُخذ '+fmtTs(v.file.createdAt)+' · '+v.file.total+' سجل · '+v.file.assetCount+' مرفق · البصمة '+esc(v.file.sha256.slice(0,12))+'…</div>'+v.warnings.map(function(x){return '<div>تنبيه: '+esc(x)+'</div>'}).join('')+'</div>'+
+ box.innerHTML='<div class="box ok"><h2>الملف سليم</h2><div>'+esc(label||'')+' · أُخذ '+fmtTs(v.file.createdAt)+' · '+v.file.total+' سجل · '+v.file.assetCount+' مرفق · البصمة '+esc(v.file.sha256.slice(0,12))+'…</div>'+v.warnings.map(function(x){return '<div>تنبيه: '+esc(x)+'</div>'}).join('')+(v.file.part?'<div>تنبيه: هذا الجزء '+v.file.part.n+' من '+v.file.part.of+'. استعد كل الأجزاء واحداً واحداً، ولا يُحذف أي سجل عند استعادة جزء.</div>':'')+'</div>'+
  '<div class="tw"><table><thead><tr><th>المجموعة</th><th>سجلات جديدة</th><th>مطابقة</th><th>مختلفة</th><th>موجودة حالياً فقط</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
  '<div class="fg" style="margin-top:12px"><label class="full"><span>وضع الاستعادة</span><select id="bk_mode"><option value="1">1) إضافة المفقود فقط، لا يُعدَّل ولا يُحذف شيء (الأكثر أماناً)</option><option value="2">2) إضافة المفقود واستبدال السجلات المختلفة بنسخة الملف</option><option value="3">3) استبدال كامل: يحذف أيضاً ما ليس في النسخة</option></select></label><label class="full" id="bk_cw" hidden><span>للتأكيد اكتب: استعادة</span><input id="bk_confirm" autocomplete="off"></label></div>'+
  '<div class="cnt">تُؤخذ نسخة أمان تلقائياً قبل أي استعادة. الوضعان 2 و3 يتطلبان تأكيداً كتابياً.</div><div class="ft"><button class="btn pri" data-act="bk-apply" id="bk_apply">تنفيذ الاستعادة</button></div><div id="bk_rmsg"></div>';
@@ -1729,7 +1748,7 @@ async function bkNow(){
  try{
   var b=await makeBackup(note,'manual'),s=await storeBackup(b,note);
   var tail='';
-  try{await saveFile(b.text,'pgi-backup-'+fileStamp()+'.json');tail=' وحُفظ الملف على جهازك.'}catch(e){tail=' لم يُحفظ الملف على الجهاز ('+esc((e&&e.message)||(e&&e.code)||'ألغي')+') لكن النسخة محفوظة في السجل.'}
+  try{var stamp=fileStamp();for(var i=0;i<b.parts.length;i++)await saveFile(b.parts[i],bkName(stamp,i,b.parts.length));tail=b.parts.length>1?' وانقسمت إلى '+b.parts.length+' ملفات حُفظت على جهازك.':' وحُفظ الملف على جهازك.'}catch(e){tail=' لم يُحفظ الملف على الجهاز ('+esc((e&&e.message)||(e&&e.code)||'ألغي')+') لكن النسخة محفوظة في السجل.'}
   msg.innerHTML='<div class="box ok">تمت النسخة: '+b.total+' سجل · '+b.file.assetCount+' مرفق · البصمة '+esc(b.file.sha256.slice(0,12))+'…'+(s.rec.stored===false?' (تعذّر حفظها في سجل النسخ: '+esc(s.rec.storeError)+')':'')+tail+'</div>';
   logOp('نسخ احتياطي',{one:'نسخة احتياطية'},b.total+' سجل');
  }catch(e){
