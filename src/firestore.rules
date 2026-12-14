@@ -51,6 +51,19 @@ service cloud.firestore {
     match /log/{id} {
       allow create: if active();
     }
+    // employee performance audit trail (user, 14-12-2026): admin reads only; each entry is created by its own user with his
+    // real uid + email and the server time; nobody (admin included) can edit or delete an entry.
+    match /audit/{id} {
+      allow read: if admin();
+      allow create: if active()
+        && request.resource.data.keys().hasOnly(['ts', 'uid', 'email', 'type', 'action', 'entity', 'label', 'ref'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.ts == request.time
+        && request.resource.data.type in ['add', 'edit', 'del', 'other']
+        && request.resource.data.label is string && request.resource.data.label.size() <= 300;
+      allow update, delete: if false;
+    }
     // contractors list: admin only (user, 02-12-2026)
     match /contractors/{id} {
       allow write: if admin();
@@ -60,8 +73,8 @@ service cloud.firestore {
       allow read, write: if admin();
     }
     match /{coll}/{id} {
-      allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref', 'closed_faults']);
-      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref', 'contractors', 'closed_faults']);
+      allow read: if active() && !(coll in ['users', 'invites', 'backups', 'ref', 'closed_faults', 'audit']);
+      allow write: if writer() && !(coll in ['users', 'invites', 'backups', 'ref', 'contractors', 'closed_faults', 'audit']);
     }
   }
 }
