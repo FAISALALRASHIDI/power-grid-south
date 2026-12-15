@@ -8,7 +8,9 @@ RTL = 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-tex
 STYLE = 'https://tiles.openfreemap.org/styles/positron'
 SAT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 
-CSS = r""".wm-wrap{position:fixed;inset:0;z-index:40;background:#f6f6f5;overflow:hidden;color:#1f2328;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif}
+CSS = r""".wm-cbadge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:rgba(11,18,32,.92);color:#e6fbff;border:1px solid #00E5FF;border-radius:8px;padding:2px 8px;font:600 11.5px/1.6 Tahoma,sans-serif;direction:ltr;box-shadow:0 0 10px rgba(0,229,255,.35);pointer-events:none}
+.wm-cbadge b{color:#00E5FF}.wm-cbadge i{width:1px;height:12px;background:rgba(0,229,255,.45)}
+.wm-wrap{position:fixed;inset:0;z-index:40;background:#f6f6f5;overflow:hidden;color:#1f2328;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif}
 body:has(#wm_wrap){overflow:hidden}
 body:has(#wm_wrap) #pgiChip{display:none}
 #wm_map{position:absolute;inset:0}
@@ -123,6 +125,7 @@ function wmStyle(m){var sp=function(id,k,v){if(m.getLayer(id))try{m.setPaintProp
  m.addLayer({id:'wm_ln_c',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':'#fff','line-width':6,'line-opacity':.9}});
  m.addLayer({id:'wm_ln',type:'line',source:'wm_ln',layout:{'line-cap':'round'},paint:{'line-color':['get','c'],'line-width':3.2,'line-dasharray':[2,1.4]}});
  m.addLayer({id:'wm_ln_t',type:'symbol',source:'wm_lnm',layout:{'text-field':['get','t'],'text-size':14,'text-font':['Noto Sans Bold'],'text-allow-overlap':true,'text-rotation-alignment':'viewport'},paint:{'text-color':['get','c'],'text-halo-color':'#fff','text-halo-width':3}})
+ wmCabLayers(m); /* v44 smart MV cable (user, 15-12-2026) */
  // official district names + boundaries (same as Google Maps / national address) instead of OSM neighbourhood labels
  fetch('riyadh-districts.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(WM.map!==m)return;var P=[],T=[];
   (j.d||[]).forEach(function(d){d.r.forEach(function(r){P.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(function(q){return [q[1],q[0]]}).concat([[r[0][1],r[0][0]]])}})});T.push({type:'Feature',properties:{n:d.n},geometry:{type:'Point',coordinates:[d.c[1],d.c[0]]}})});
@@ -235,12 +238,57 @@ function wmLines(vis){var m=WM.map;if(!m||!WM.ready||!m.getSource('wm_ln'))retur
    for(var i=0;i+1<path.length;i++){var a=pp(path[i]),b=pp(path[i+1]),d=wmKm(a,b),pr={c:K.col[c],t:d<1?Math.round(d*1000)+' م':d.toFixed(1)+' كم'};
     L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[a[1],a[0]],[b[1],b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(a[1]+b[1])/2,(a[0]+b[0])/2]}})}})}
  /* «المتوسط» + «المسافات»: from each feeder to each of ITS OWN isolation points only (user, 07-12-2026) */
- if(WM.ln&&WM.typ==='hv')vis.forEach(function(o){if(o.t!=='hv'||o.off)return;var fp=wmFeederPos(o);if(!fp)return;var pr0=K.col[o.con]||'#d93025';
-  String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean).forEach(function(n){var g=geoNo(n);if(!g)return;var pr={c:pr0,t:'≈ '+isoTxt(Math.round(wmKm(fp,g)*1000))};
-   L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[fp[1],fp[0]],[g[1],g[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(fp[1]+g[1])/2,(fp[0]+g[0])/2]}})})});
+ /* v44 (user, 15-12-2026): feeder -> isolation point = street route (OSRM, cached) drawn as a smart cable with flow pulses feeder -> station */
+ var CB=[];if(WM.ln&&WM.typ==='hv')vis.forEach(function(o){if(o.t!=='hv'||o.off)return;var fp=wmFeederPos(o);if(!fp)return;
+  String(o.f.isoPoints||'').split(/[^0-9]+/).filter(Boolean).forEach(function(n){var g=geoNo(n);if(g)CB.push({f:o.f,a:fp,b:g,n:n})})});
+ wmCabDraw(CB);
  vis.forEach(function(o){if(o.t!=='hv')return;var sg=isoSeg(o.f);if(!sg)return;var pr={c:K.col[o.con]||'#d93025',t:'≈ '+isoTxt(sg.m)};
   L.push({type:'Feature',properties:pr,geometry:{type:'LineString',coordinates:[[sg.a[1],sg.a[0]],[sg.b[1],sg.b[0]]]}});P.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[(sg.a[1]+sg.b[1])/2,(sg.a[0]+sg.b[0])/2]}})}); /* distance between the two isolation points (user, 07-12-2026) */
  m.getSource('wm_ln').setData({type:'FeatureCollection',features:L});m.getSource('wm_lnm').setData({type:'FeatureCollection',features:P})}
+var WMR={mem:null,pend:{},fail:{},q:[],busy:false},WMC={mk:[],raf:0,step:-1,t:0,on:false};
+function wmRK(a,b){return a[0].toFixed(5)+','+a[1].toFixed(5)+';'+b[0].toFixed(5)+','+b[1].toFixed(5)}
+function wmRStore(){if(WMR.mem)return WMR.mem;WMR.mem={};try{WMR.mem=JSON.parse(localStorage.getItem('pgi_mv_routes_v1')||'{}')||{}}catch(e){}return WMR.mem}
+function wmRouteGet(a,b){var r=wmRStore()[wmRK(a,b)];return r&&r.c&&r.c.length>1?r:null}
+function wmRSave(k,v){var m=wmRStore();m[k]=v;var ks=Object.keys(m);if(ks.length>400)ks.sort(function(x,y){return (m[x].t||0)-(m[y].t||0)}).slice(0,ks.length-400).forEach(function(x){delete m[x]});
+ try{localStorage.setItem('pgi_mv_routes_v1',JSON.stringify(m))}catch(e){}}
+function wmRQueue(a,b){var k=wmRK(a,b);if(WMR.pend[k]||WMR.fail[k]||wmRouteGet(a,b))return;WMR.pend[k]=1;WMR.q.push([k,a,b]);wmRNext()}
+function wmRNext(){if(WMR.busy||!WMR.q.length)return;WMR.busy=true;var it=WMR.q.shift(),k=it[0],a=it[1],b=it[2];
+ var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},9000);
+ fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson&steps=false',ctl?{signal:ctl.signal}:{})
+  .then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()})
+  .then(function(j){var rt=j&&j.routes&&j.routes[0],g=rt&&rt.geometry&&rt.geometry.coordinates;if(!g||g.length<2)throw new Error('no route');
+   var c=g.map(function(p){return [+p[1].toFixed(6),+p[0].toFixed(6)]});c.unshift(a.slice());c.push(b.slice());
+   wmRSave(k,{c:c,d:Math.round(rt.distance),t:Date.now()});WM.sig='';if(view==='map')updateMap()})
+  .catch(function(){WMR.fail[k]=1})
+  .then(function(){clearTimeout(to);delete WMR.pend[k];setTimeout(function(){WMR.busy=false;wmRNext()},300)})}
+function wmMidPt(c){var L=[0],i;for(i=1;i<c.length;i++)L.push(L[i-1]+wmKm(c[i-1],c[i]));var h=L[L.length-1]/2;
+ for(i=1;i<c.length;i++)if(L[i]>=h){var t=(h-L[i-1])/((L[i]-L[i-1])||1);return [c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t]}return c[0]}
+var WMDASH=[[0,4,3],[0.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,0.5],[3,4,0],[0,0.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,0.5]];
+function wmCabLayers(m){var E={type:'FeatureCollection',features:[]},z=function(a,b){return ['interpolate',['linear'],['zoom'],11,a,16,b]},lay={'line-cap':'round','line-join':'round'};
+ m.addSource('wm_cab',{type:'geojson',data:E});m.addSource('wm_cabj',{type:'geojson',data:E});
+ if(!m.hasImage('wm-chev')){var cv=document.createElement('canvas');cv.width=cv.height=24;var x=cv.getContext('2d');x.strokeStyle='#E6FBFF';x.lineWidth=3.2;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(9,6);x.lineTo(16,12);x.lineTo(9,18);x.stroke();
+  m.addImage('wm-chev',{width:24,height:24,data:new Uint8Array(x.getImageData(0,0,24,24).data.buffer)},{pixelRatio:2})}
+ m.addLayer({id:'wm_cabj',type:'circle',source:'wm_cabj',paint:{'circle-radius':z(9,16),'circle-color':'#00E5FF','circle-blur':.75,'circle-opacity':.45}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_g',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00E5FF','line-width':z(12,24),'line-opacity':.22,'line-blur':6}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_s',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#1b2433','line-width':z(6,12)}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_k',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00D4FF','line-width':z(2.2,4.4)}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_f',type:'line',source:'wm_cab',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.95,'line-width':z(1.8,3.6),'line-dasharray':WMDASH[6]}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_a',type:'symbol',source:'wm_cab',minzoom:13,layout:{'symbol-placement':'line','symbol-spacing':70,'icon-image':'wm-chev','icon-size':z(.7,1),'icon-rotation-alignment':'map','icon-keep-upright':false,'icon-allow-overlap':true,'icon-ignore-placement':true}},'wm_ln_t')}
+function wmCabDraw(CB){var m=WM.map;if(!m||!m.getSource('wm_cab'))return;var F=[],J=[],seen={};
+ WMC.mk.forEach(function(x){x.remove()});WMC.mk=[];
+ CB.forEach(function(it){var rt=wmRouteGet(it.a,it.b);if(!rt)wmRQueue(it.a,it.b);var c=rt?rt.c:[it.a,it.b],d=rt?rt.d:Math.round(wmKm(it.a,it.b)*1000);
+  F.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c.map(function(p){return [p[1],p[0]]})}});
+  [it.a,it.b].forEach(function(p){var k=p[0].toFixed(5)+','+p[1].toFixed(5);if(seen[k])return;seen[k]=1;J.push({type:'Feature',properties:{},geometry:{type:'Point',coordinates:[p[1],p[0]]}})});
+  var el=document.createElement('div');el.className='wm-cbadge';el.innerHTML='<b>'+esc(it.f.feederNo?'F '+it.f.feederNo:'فيدر')+'</b><i></i><span>13.8 kV</span><i></i><span dir="rtl">'+(rt?'':'≈ ')+isoTxt(d)+'</span>';
+  el.title=rt?'المسافة بالشوارع (تقديرية) إلى المحطة '+it.n:'خط مستقيم إلى المحطة '+it.n+' (مسار الشوارع لم يُحمَّل بعد)';
+  var mp=wmMidPt(c);WMC.mk.push(new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([mp[1],mp[0]]).addTo(m))});
+ m.getSource('wm_cab').setData({type:'FeatureCollection',features:F});m.getSource('wm_cabj').setData({type:'FeatureCollection',features:J});
+ WMC.on=F.length>0;if(WMC.on)wmCabAnim()}
+function wmCabAnim(){if(WMC.raf)return;var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm)return;
+ var tick=function(ts){WMC.raf=0;var m=WM.map;if(!WMC.on||!m||view!=='map'||!m.getLayer('wm_cab_f'))return;
+  if(!document.hidden&&ts-WMC.t>55){WMC.t=ts;WMC.step=(WMC.step+1)%WMDASH.length;try{m.setPaintProperty('wm_cab_f','line-dasharray',WMDASH[WMC.step]);
+   if(WMC.step%2===0)m.setPaintProperty('wm_cabj','circle-opacity',.3+.3*(1+Math.sin(ts/450))/2)}catch(e){}}
+  WMC.raf=requestAnimationFrame(tick)};WMC.raf=requestAnimationFrame(tick)}
 function wmFit(vis){if(!WM.map)return;vis=vis||wmVis();if(!vis.length)return;var b=new maplibregl.LngLatBounds(),sm=window.innerWidth<900;vis.forEach(function(o){b.extend([o.p[1],o.p[0]])});
  WM.map.fitBounds(b,{maxZoom:15.5,duration:WM.fitted?600:0,padding:{top:sm?170:110,bottom:sm?100:80,left:sm?30:110,right:sm?80:(WM.panel?300:90)}});WM.fitted=true}
 function wmSheet(html,kind){var sh=$('#wm_sheet');if(!sh)return;
