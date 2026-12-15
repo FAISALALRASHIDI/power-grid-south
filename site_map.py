@@ -264,16 +264,28 @@ function wmRNext(){if(WMR.busy||!WMR.q.length)return;WMR.busy=true;var it=WMR.q.
 function wmMidPt(c){var L=[0],i;for(i=1;i<c.length;i++)L.push(L[i-1]+wmKm(c[i-1],c[i]));var h=L[L.length-1]/2;
  for(i=1;i<c.length;i++)if(L[i]>=h){var t=(h-L[i-1])/((L[i]-L[i-1])||1);return [c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t]}return c[0]}
 var WMDASH=[[0,4,3],[0.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,0.5],[3,4,0],[0,0.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,0.5]];
-function wmCabLayers(m){var E={type:'FeatureCollection',features:[]},z=function(a,b){return ['interpolate',['linear'],['zoom'],11,a,16,b]},lay={'line-cap':'round','line-join':'round'};
- m.addSource('wm_cab',{type:'geojson',data:E});m.addSource('wm_cabj',{type:'geojson',data:E});
- if(!m.hasImage('wm-chev')){var cv=document.createElement('canvas');cv.width=cv.height=24;var x=cv.getContext('2d');x.strokeStyle='#E6FBFF';x.lineWidth=3.2;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(9,6);x.lineTo(16,12);x.lineTo(9,18);x.stroke();
-  m.addImage('wm-chev',{width:24,height:24,data:new Uint8Array(x.getImageData(0,0,24,24).data.buffer)},{pixelRatio:2})}
- m.addLayer({id:'wm_cabj',type:'circle',source:'wm_cabj',paint:{'circle-radius':z(9,16),'circle-color':'#00E5FF','circle-blur':.75,'circle-opacity':.45}},'wm_ln_t');
- m.addLayer({id:'wm_cab_g',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00E5FF','line-width':z(12,24),'line-opacity':.22,'line-blur':6}},'wm_ln_t');
- m.addLayer({id:'wm_cab_s',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#1b2433','line-width':z(6,12)}},'wm_ln_t');
- m.addLayer({id:'wm_cab_k',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00D4FF','line-width':z(2.2,4.4)}},'wm_ln_t');
- m.addLayer({id:'wm_cab_f',type:'line',source:'wm_cab',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.95,'line-width':z(1.8,3.6),'line-dasharray':WMDASH[6]}},'wm_ln_t');
- m.addLayer({id:'wm_cab_a',type:'symbol',source:'wm_cab',minzoom:13,layout:{'symbol-placement':'line','symbol-spacing':70,'icon-image':'wm-chev','icon-size':z(.7,1),'icon-rotation-alignment':'map','icon-keep-upright':false,'icon-allow-overlap':true,'icon-ignore-placement':true}},'wm_ln_t')}
+function wmCabImg(m,id,w,h,draw){if(m.hasImage(id))return;var cv=document.createElement('canvas');cv.width=w;cv.height=h;var x=cv.getContext('2d');draw(x);
+ m.addImage(id,{width:w,height:h,data:new Uint8Array(x.getImageData(0,0,w,h).data.buffer)},{pixelRatio:2})}
+function wmCabLayers(m){var E={type:'FeatureCollection',features:[]},z=function(a,b){return ['interpolate',['exponential',1.4],['zoom'],11,a,17,b]},lay={'line-cap':'round','line-join':'round'};
+ m.addSource('wm_cab',{type:'geojson',data:E,lineMetrics:true});m.addSource('wm_cabj',{type:'geojson',data:E});
+ /* copper joint sleeve (as in the user's picture): copper body + dark rings + light ferrule in the middle */
+ wmCabImg(m,'wm-joint',44,28,function(x){var g=x.createLinearGradient(0,4,0,24);g.addColorStop(0,'#f6c58a');g.addColorStop(.45,'#c8772f');g.addColorStop(1,'#6e3a12');
+  x.fillStyle=g;x.beginPath();x.roundRect?x.roundRect(2,5,40,18,5):x.rect(2,5,40,18);x.fill();
+  var gm=x.createLinearGradient(0,6,0,22);gm.addColorStop(0,'#e8edf2');gm.addColorStop(1,'#7d8894');x.fillStyle=gm;x.fillRect(16,6,12,16);
+  x.strokeStyle='rgba(40,20,5,.85)';x.lineWidth=2;[9,15,29,35].forEach(function(k){x.beginPath();x.moveTo(k,6);x.lineTo(k,22);x.stroke()});
+  x.strokeStyle='rgba(0,0,0,.35)';x.setLineDash([2,2]);x.lineWidth=1;x.beginPath();x.moveTo(16,10);x.lineTo(28,10);x.moveTo(16,14);x.lineTo(28,14);x.moveTo(16,18);x.lineTo(28,18);x.stroke()});
+ /* glowing cyan chevron for the feed direction */
+ wmCabImg(m,'wm-chev',28,28,function(x){x.shadowColor='#00E5FF';x.shadowBlur=6;x.strokeStyle='#7df3ff';x.lineWidth=4;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(9,6);x.lineTo(18,14);x.lineTo(9,22);x.stroke()});
+ m.addLayer({id:'wm_cabj',type:'circle',source:'wm_cabj',paint:{'circle-radius':z(10,22),'circle-color':'#00E5FF','circle-blur':.75,'circle-opacity':.45}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_g',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00E5FF','line-width':z(14,30),'line-opacity':.28,'line-blur':8}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_s',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#0b0f16','line-width':z(7,17)}},'wm_ln_t');
+ /* cable sheath: dark body with a lighter top edge and a cyan rim, so it reads as a round cable, not a flat line */
+ m.addLayer({id:'wm_cab_r1',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00D4FF','line-opacity':.9,'line-width':z(.8,1.6),'line-offset':z(-3,-7.4)}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_r2',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#00D4FF','line-opacity':.55,'line-width':z(.6,1.2),'line-offset':z(3,7.4)}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_k',type:'line',source:'wm_cab',layout:lay,paint:{'line-color':'#2a3446','line-width':z(2,5),'line-offset':z(-.8,-2)}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_f',type:'line',source:'wm_cab',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':'#7df3ff','line-opacity':.95,'line-blur':1,'line-width':z(1.6,3.6),'line-dasharray':WMDASH[6]}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_j',type:'symbol',source:'wm_cab',minzoom:13.5,layout:{'symbol-placement':'line','symbol-spacing':160,'icon-image':'wm-joint','icon-size':z(.7,1.6),'icon-rotation-alignment':'map','icon-keep-upright':false,'icon-allow-overlap':true,'icon-ignore-placement':true}},'wm_ln_t');
+ m.addLayer({id:'wm_cab_a',type:'symbol',source:'wm_cab',minzoom:13,layout:{'symbol-placement':'line','symbol-spacing':90,'icon-image':'wm-chev','icon-size':z(.6,1.1),'icon-rotation-alignment':'map','icon-keep-upright':false,'icon-allow-overlap':true,'icon-ignore-placement':true}},'wm_ln_t')}
 function wmCabDraw(CB){var m=WM.map;if(!m||!m.getSource('wm_cab'))return;var F=[],J=[],seen={};
  WMC.mk.forEach(function(x){x.remove()});WMC.mk=[];
  CB.forEach(function(it){var rt=wmRouteGet(it.a,it.b);if(!rt)wmRQueue(it.a,it.b);var c=rt?rt.c:[it.a,it.b],d=rt?rt.d:Math.round(wmKm(it.a,it.b)*1000);
