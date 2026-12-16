@@ -146,6 +146,7 @@ async function relay(op,extra){
  return j}
 // report chat → Excel: the program computes the cells, the relay writes them into the owner's Book file
 window.pgiExcelWrite=async function(w){if(RELAY.indexOf('https://')!==0)throw new Error('الكتابة في Excel غير مفعّلة');try{return await relay('write',{write:w})}catch(e){throw new Error((e&&e.message)||'تعذّرت الكتابة')}};
+window.pgiExcelHead=async function(){if(RELAY.indexOf('https://')!==0)return null;return await relay('head')}; // header rows only (fast write/close, user 16-12-2026)
 window.pgiExcelClose=async function(c){if(RELAY.indexOf('https://')!==0)throw new Error('الإقفال في Excel غير مفعّل');try{return await relay('close',{close:c})}catch(e){throw new Error((e&&e.message)||'تعذّر الإقفال')}};
 window.pgiMapResolve=async function(url){if(RELAY.indexOf('https://')!==0)throw new Error('الوسيط غير مفعّل');return await relay('resolve',{url:url})}; // Google Maps link -> {lat,lng}
 window.pgiDriveBackup=async function(name,content){if(RELAY.indexOf('https://')!==0)throw new Error('الحفظ على Drive غير مفعّل');return await relay('backup',{backup:{name:name,content:content}})};

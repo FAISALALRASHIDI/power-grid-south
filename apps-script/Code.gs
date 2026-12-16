@@ -33,6 +33,14 @@ function doPost(e) {
     var file = DriveApp.getFileById(BOOK_ID);
     var meta = { id: BOOK_ID, name: file.getName(), mimeType: file.getMimeType(), modifiedTime: file.getLastUpdated().toISOString() };
     if (body.op === 'meta') return out(meta);
+    // header rows of every sheet (first 10 rows) — the site maps the columns from them instead of downloading the whole file (user, 16-12-2026)
+    if (body.op === 'head') {
+      if (file.getMimeType() !== MimeType.GOOGLE_SHEETS) return out({ error: 'needs_sheet' });
+      return out({ sheets: SpreadsheetApp.openById(BOOK_ID).getSheets().map(function (s) {
+        var lr = Math.min(10, Math.max(1, s.getLastRow())), lc = Math.max(1, s.getLastColumn());
+        return { name: s.getName(), rows: s.getRange(1, 1, lr, lc).getDisplayValues() };
+      }) });
+    }
     if (body.op === 'write') {
       if (!(role === 'admin' || role === 'editor')) return out({ error: 'not_allowed' });
       return out(writeRow(file, body.write || {}, uid));
@@ -113,7 +121,7 @@ function writeRow(file, w, uid) {
       UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files/' + BOOK_ID + '?uploadType=media', {
         method: 'patch', contentType: XLSX, payload: x.getBytes(), headers: { Authorization: 'Bearer ' + tok } });
     }
-    return { ok: true, row: row, by: uid };
+    return { ok: true, row: row, fresh: fresh, by: uid };
   } finally {
     if (tmpId) try { DriveApp.getFileById(tmpId).setTrashed(true); } catch (e) {}
     lock.releaseLock();
