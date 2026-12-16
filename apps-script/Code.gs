@@ -96,6 +96,8 @@ function writeRow(file, w, uid) {
       }
     }
     var fresh = !row;
+    // an edit in the program only updates a fault already in the file, never adds it back (user, 16-12-2026)
+    if (fresh && w.onlyUpdate) return { error: 'not_found', message: 'العطل غير موجود في ملف Excel' };
     // a new fault goes right under the last fault, never after a gap (user, 09-12-2026):
     // reuse the next row when it is empty apart from the «م» number, otherwise insert a row there
     var lcAll = sh.getLastColumn(), hdr = sh.getRange(hr, 1, 1, lcAll).getDisplayValues()[0], mCol = 0;
