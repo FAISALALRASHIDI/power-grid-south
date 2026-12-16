@@ -8,7 +8,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="shim.js?v=2c17b994c9"></script>
+<script src="shim.js?v=32ff21afd8"></script>
 </head>
 <body>
 <title>Power Grid Intelligence</title>
@@ -767,6 +767,15 @@ function chSend(){if(!canWrite)return;var t=$('#ch_in'),v=(t?t.value:CH.draft).t
 /* write the registered fault into the linked Excel file (website only: window.pgiExcelWrite is provided by the site) */
 /* read the linked Book and find the fault sheet (المنخفض / المتوسط, never the closed sheets), its header row and task column */
 async function chBook(ek,need){var sv=drvSaved();if(!sv&&need)throw new Error('ملف Excel غير مربوط');
+ /* fast path (user, 16-12-2026): the site's relay sends only the first rows of each sheet (headers), never the whole file —
+    writing/closing a fault stays quick however big the closed sheets grow. The relay finds the fault's row itself. */
+ if(typeof window.pgiExcelHead==='function'){var H=null;try{H=await window.pgiExcelHead()}catch(x){H=null}
+  if(H&&H.sheets&&H.sheets.length){var hn=H.sheets.map(function(s){return s.name}),hnm=shPick(hn,ek);
+   if(!hnm)throw new Error('لم أجد ورقة '+(ek==='hv'?'«المتوسط»':'«المنخفض»'));
+   var ha=(H.sheets.filter(function(s){return s.name===hnm})[0].rows)||[],hhi=0;
+   for(var hj=0;hj<Math.min(ha.length,10);hj++){var hm=impMap(ha[hj]||[]);if(hm.stationNo!=null||hm.taskNo!=null){hhi=hj;break}}
+   var hmap=impMap(ha[hhi]||[]),htc=hmap.taskNo!=null?hmap.taskNo:hmap.faultNo;if(htc==null)throw new Error('لم أجد عمود «رقم المهمة» في الورقة');
+   return {X:null,nm:hnm,rg:{s:{r:0,c:0}},aoa:ha.slice(0,hhi+1),hi:hhi,map:hmap,tc:htc,head:1}}}
  var m=await claude.use('mcp');if(!m)throw new Error('الاتصال غير متاح');
  var r=await m.callTool(DRVS,'download_file_content',{fileId:sv?sv.id:'',exportMimeType:DRVX},{cache:false}),p=drvPl(r),b64=p&&(p.content||p.data);
  if(!b64||typeof b64!=='string')throw new Error('لم يصل محتوى الملف');
@@ -785,6 +794,7 @@ async function chExcel(ek,f){var B=await chBook(ek,1),X=B.X,nm=B.nm,rg=B.rg,aoa=
  if(ek==='hv'&&f.isoPoints&&map.iso.length){var ip=String(f.isoPoints).split(/\s*-\s*/);map.iso.forEach(function(ci,j){if(ip[j])cells[ci+rg.s.c+1]=ip[j]})}
  var row=0;for(var q=hi+1;q<aoa.length;q++){if(String(nd(aoa[q][tc]==null?'':aoa[q][tc])).replace(/\s+/g,'')===String(f.taskNo)){row=q+rg.s.r+1;break}}
  var res=await window.pgiExcelWrite({sheet:nm,row:row,headerRow:hi+rg.s.r+1,taskCol:tc+rg.s.c+1,task:String(f.taskNo),cells:cells});
+ if(res&&typeof res.fresh==='boolean')row=res.fresh?0:(res.row||1);
  return row?'وتحدّث صفه في Excel (ورقة «'+nm+'» صف '+(res&&res.row||row)+')':'وانضاف في Excel (ورقة «'+nm+'» صف '+(res&&res.row||'جديد')+')'}
 async function chSave(i){var m=CH.msgs[i];if(!m||m.done||m.busy||!canWrite)return;var ck=chCheck(m);if(!ck.ok)return;
  if(!db){m.err='قاعدة البيانات غير متاحة في هذا العرض.';renderChat();return}
