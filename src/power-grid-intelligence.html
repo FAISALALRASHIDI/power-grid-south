@@ -388,13 +388,13 @@ function faultFields(hv){
  var f=[
  {k:'faultNo',l:'رقم العطل',req:1,idn:1,ltr:1},
  {k:'taskNo',l:'رقم المهمة',idn:1,ltr:1},
- {k:'stationNo',l:'رقم المحطة',req:1,idn:1,ltr:1,list:'station'},
+ {k:'stationNo',l:hv?'رقم المحطة (إن وجد)':'رقم المحطة',req:hv?0:1,idn:1,ltr:1,list:'station'},
  {k:'feederNo',l:hv?'رقم الدائرة / الفيدر':'رقم الفيدر (إن وجد)',idn:1,ltr:1},
  {k:'region',l:'المنطقة',list:'region'},
  {k:'district',l:'الحي (يُستخدم لتحديد الاستشاري)',list:'zone'},
  {k:'location',l:'الموقع'}];
  if(!hv)f.splice(4,0,{k:'subscription',l:'رقم الاشتراك (اختياري)',idn:1,ltr:1});
- if(hv)f.push({k:'voltage',l:'نوع الجهد',req:1,list:'volt'},{k:'equipment',l:'نوع المعدة',list:'equip'},{k:'isoPoints',l:'نقاط العزل (مثال: 64437 - 64658)',ltr:1},{k:'ada',l:'ADA',ltr:1},{k:'direction',l:'الاتجاه'});
+ if(hv)f.push({k:'voltage',l:'نوع الجهد',list:'volt'},{k:'equipment',l:'نوع المعدة',list:'equip'},{k:'isoPoints',l:'نقاط العزل (مثال: 64437 - 64658)',ltr:1},{k:'ada',l:'ADA',ltr:1},{k:'direction',l:'الاتجاه'});
  f.push({k:'date',l:'تاريخ العطل',t:'date',req:1},{k:'startTime',l:'وقت بداية العطل',t:'time'});
  if(!hv)f.push({k:'endTime',l:'وقت انتهاء العطل',t:'time'});
  f.push({k:'type',l:'نوع العطل',list:hv?'htype':'ltype'},{k:'cause',l:'سبب العطل',list:'cause'},
@@ -718,7 +718,7 @@ async function chBook(ek,need){var sv=drvSaved();if(!sv&&need)throw new Error('�
  for(var i=0;i<Math.min(aoa.length,10);i++){var mm=impMap(aoa[i]||[]);if(mm.stationNo!=null||mm.taskNo!=null){hi=i;break}}
  var map=impMap(aoa[hi]||[]),tc=map.taskNo!=null?map.taskNo:map.faultNo;if(tc==null)throw new Error('لم أجد عمود «رقم المهمة» في الورقة');
  return {X:X,nm:nm,rg:rg,aoa:aoa,hi:hi,map:map,tc:tc}}
-async function chExcel(ek,f){var B=await chBook(ek,1),X=B.X,nm=B.nm,rg=B.rg,aoa=B.aoa,hi=B.hi,map=B.map,tc=B.tc;
+async function chExcel(ek,f,o){var B=await chBook(ek,1),X=B.X,nm=B.nm,rg=B.rg,aoa=B.aoa,hi=B.hi,map=B.map,tc=B.tc;
  var cells={},put=function(k,v){if(map[k]!=null&&v!=null&&String(v)!=='')cells[map[k]+rg.s.c+1]=String(v)};
  put('taskNo',f.taskNo);put('stationNo',f.stationNo);
  /* subscription 727/09/08 → المنطقه 727 · الكشف 09 · التسلسل 08 (only a single, well-formed number is split) */
@@ -726,7 +726,7 @@ async function chExcel(ek,f){var B=await chBook(ek,1),X=B.X,nm=B.nm,rg=B.rg,aoa=
  if(sp&&map.kashf!=null&&map.seq!=null){put('subscription',sp[1]);put('kashf',sp[2]);put('seq',sp[3])}else put('subscription',f.subscription);put('feederNo',f.feederNo);put('desc',f.desc);put('date',f.date);put('contractor',f.contractor);put('actions',f.actions);put('consultant',f.consultant);
  if(ek==='hv'&&f.isoPoints&&map.iso.length){var ip=String(f.isoPoints).split(/\s*-\s*/);map.iso.forEach(function(ci,j){if(ip[j])cells[ci+rg.s.c+1]=ip[j]})}
  var row=0;for(var q=hi+1;q<aoa.length;q++){if(String(nd(aoa[q][tc]==null?'':aoa[q][tc])).replace(/\s+/g,'')===String(f.taskNo)){row=q+rg.s.r+1;break}}
- var res=await window.pgiExcelWrite({sheet:nm,row:row,headerRow:hi+rg.s.r+1,taskCol:tc+rg.s.c+1,task:String(f.taskNo),cells:cells});
+ var res=await window.pgiExcelWrite({sheet:nm,row:row,headerRow:hi+rg.s.r+1,taskCol:tc+rg.s.c+1,task:String(f.taskNo),cells:cells,onlyUpdate:!!(o&&o.onlyUpdate)});
  if(res&&typeof res.fresh==='boolean')row=res.fresh?0:(res.row||1);
  return row?'وتحدّث صفه في Excel (ورقة «'+nm+'» صف '+(res&&res.row||row)+')':'وانضاف في Excel (ورقة «'+nm+'» صف '+(res&&res.row||'جديد')+')'}
 async function chSave(i){var m=CH.msgs[i];if(!m||m.done||m.busy||!canWrite)return;var ck=chCheck(m);if(!ck.ok)return;
@@ -1118,6 +1118,10 @@ async function save(ek,existing,force,setForce){
   await db.doc(e.coll+'/'+id).set(data);
   logOp(existing?'تعديل':'إضافة',e,labelOf(ek,data));
   closeModal();toast('تم حفظ '+e.gen+' بنجاح');
+  /* an edit of an open fault also updates its row in Excel (user, 16-12-2026) — only an existing row, never a new one */
+  if(e.fault&&existing&&typeof window.pgiExcelWrite==='function'&&data.taskNo&&isOpen(data)){var xt=String(data.taskNo);
+   setTimeout(function(){toast('جارٍ تحديث العطل '+xt+' في Excel…')},1500);
+   chExcel(ek,data,{onlyUpdate:1}).then(function(m){toast('العطل '+xt+' '+m)},function(x){toast('تعدّل العطل '+xt+' في البرنامج، لكن لم يتحدّث في Excel: '+((x&&x.message)||'خطأ'),1)})}
  }catch(x){
   btn.disabled=false;
   if(x&&x.code==='invalid_argument'){canWrite=false}
