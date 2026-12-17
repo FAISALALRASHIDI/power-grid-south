@@ -237,18 +237,33 @@ async function mountUsers(el){
    catch(x){if(/email-already-in-use/.test(x.code||'')){existed=true}else throw x}
    finally{secApp.auth().signOut().catch(function(){})}
    if(existed){await fs.collection('invites').doc(e).set({email:e,name:n,role:r,by:me.uid,at:new Date().toISOString()});
-    msg.innerHTML='البريد له حساب في النظام من قبل (مثلاً دخل بـ Google). سُجّلت دعوته بدور «'+ROLES[r]+'»، وتُفعَّل أول ما يدخل.';}
+    msg.innerHTML='تمت إضافة <b>'+esc(n||e)+'</b> بدور «'+ROLES[r]+'» — <b>بانتظار أول دخول</b>. هذا البريد له حساب من قبل، فخلّه يدخل بزر <b>Google</b> بنفس البريد، وأول ما يدخل يتفعّل ويطلع في القائمة.';}
    else{await fs.collection('users').doc(uid).set({email:e,name:n||e,role:r,createdAt:new Date().toISOString(),createdBy:me.uid});
     auth.sendPasswordResetEmail(e).catch(function(){});
     msg.innerHTML='تمت إضافة <b>'+esc(n||e)+'</b> بدور «'+ROLES[r]+'». كلمة المرور المؤقتة: <span class="pw">'+pw+'</span> — وأُرسل إلى بريده رابط لتعيين كلمة مروره.'}
    el.querySelector('#uN').value='';el.querySelector('#uE').value='';load();
   }catch(x){msg.textContent='تعذّرت الإضافة: '+(x.message||x.code)}};
+ /* list + pending invites + delete (user, 17-12-2026): an employee added whose email already had an account waits as an invite until his first Google sign-in — shown here so it isn't «not accepted»; «حذف» removes his access (two taps) */
  async function load(){
-  var s=await fs.collection('users').get(),L=s.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar')});
-  el.querySelector('#uList').innerHTML='<div class="tw"><table><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>'+L.map(function(u){var self=u.id===me.uid;
-   return '<tr><td>'+esc(u.name)+(self?' <span class="b blue">أنت</span>':'')+'</td><td class="mono" dir="ltr">'+esc(u.email)+'</td><td>'+(self?ROLES[u.role]:'<select data-u="'+u.id+'" class="uRole">'+Object.keys(ROLES).map(function(k){return '<option value="'+k+'"'+(u.role===k?' selected':'')+'>'+ROLES[k]+'</option>'}).join('')+'</select>')+'</td><td>'+(self?'نشط':'<button class="btn sm uDis" data-u="'+u.id+'" data-d="'+(u.disabled?1:0)+'" type="button">'+(u.disabled?'موقوف — تفعيل':'نشط — إيقاف')+'</button>')+'</td><td class="mono">'+esc((u.lastLogin||'').replace('T',' ').slice(0,16)||'—')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  var s=await fs.collection('users').get(),iv=await fs.collection('invites').get(),em={};
+  var L=s.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;em[String(o.email||'').toLowerCase()]=1;return o}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar')});
+  var P=iv.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o}).filter(function(o){return !em[String(o.email||o.id).toLowerCase()]});
+  var del=function(attr,id){return '<button class="btn sm uDel" '+attr+'="'+esc(id)+'" type="button" style="color:#c0392b">حذف</button>'};
+  el.querySelector('#uList').innerHTML='<div class="tw"><table><thead><tr><th>الاسم</th><th>الدور</th><th>الحالة / حذف</th><th>البريد</th><th>آخر دخول</th></tr></thead><tbody>'+L.map(function(u){var self=u.id===me.uid;
+   return '<tr><td>'+esc(u.name)+(self?' <span class="b blue">أنت</span>':'')+'</td><td>'+(self?ROLES[u.role]:'<select data-u="'+u.id+'" class="uRole">'+Object.keys(ROLES).map(function(k){return '<option value="'+k+'"'+(u.role===k?' selected':'')+'>'+ROLES[k]+'</option>'}).join('')+'</select>')+'</td><td>'+(self?'نشط':'<button class="btn sm uDis" data-u="'+u.id+'" data-d="'+(u.disabled?1:0)+'" type="button">'+(u.disabled?'موقوف — تفعيل':'نشط — إيقاف')+'</button><div style="margin-top:6px">'+del('data-u',u.id)+'</div>')+'</td><td class="mono" dir="ltr">'+esc(u.email)+'</td><td class="mono">'+esc((u.lastLogin||'').replace('T',' ').slice(0,16)||'—')+'</td></tr>'}).join('')+
+   P.map(function(o){return '<tr><td>'+esc(o.name||'')+'</td><td>'+esc(ROLES[o.role]||o.role||'')+'</td><td><span class="b">بانتظار أول دخول (Google)</span><div style="margin-top:6px">'+del('data-i',o.id)+'</div></td><td class="mono" dir="ltr">'+esc(o.email||o.id)+'</td><td class="mono">—</td></tr>'}).join('')+'</tbody></table></div>';
   [].forEach.call(el.querySelectorAll('.uRole'),function(s){s.onchange=function(){fs.collection('users').doc(s.dataset.u).update({role:s.value}).then(function(){msg.textContent='تم تغيير الدور.'}).catch(function(x){msg.textContent='تعذّر: '+x.message})}});
   [].forEach.call(el.querySelectorAll('.uDis'),function(b){b.onclick=function(){fs.collection('users').doc(b.dataset.u).update({disabled:b.dataset.d!=='1'}).then(load).catch(function(x){msg.textContent='تعذّر: '+x.message})}});
+  [].forEach.call(el.querySelectorAll('.uDel'),function(b){b.onclick=async function(){
+   if(!b.dataset.sure){b.dataset.sure='1';b.textContent='تأكيد الحذف؟';setTimeout(function(){if(b.isConnected){delete b.dataset.sure;b.textContent='حذف'}},5000);return}
+   b.disabled=true;b.textContent='جارٍ الحذف…';
+   try{
+    if(b.dataset.u){var u=L.filter(function(x){return x.id===b.dataset.u})[0]||{},e2=String(u.email||'').toLowerCase();
+     await fs.collection('users').doc(b.dataset.u).delete();
+     if(e2){try{await fs.collection('invites').doc(e2).delete()}catch(e){}}
+     msg.innerHTML='تم حذف <b>'+esc(u.name||u.email||'')+'</b> — ما يقدر يدخل البرنامج بعد الآن. (سجل عملياته السابقة يبقى محفوظ.)'}
+    else{await fs.collection('invites').doc(b.dataset.i).delete();msg.textContent='تم حذف الدعوة.'}
+    load()}catch(x){b.disabled=false;b.textContent='حذف';msg.textContent='تعذّر الحذف: '+(x.message||x.code)}}});
  }
  load().catch(function(x){msg.textContent='تعذّر عرض المستخدمين: '+x.message});
 }
