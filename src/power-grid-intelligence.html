@@ -603,6 +603,7 @@ function chParse(text,hv){
  return d}
 /* district + consultant for a chat report: location of the station (registered or GIS) / feeder / first isolation point,
    reverse-geocoded to the district name (website: OpenStreetMap; fallback: nearest known district), then the zones table */
+function chCoordsReg(d){var st=d.stationNo&&M.stationById[d.stationNo];return !!(st&&+st.lat&&+st.lng)}
 function chCoords(d,hv){
  var st=d.stationNo&&M.stationById[d.stationNo];if(st&&+st.lat&&+st.lng)return {p:[+st.lat,+st.lng],src:'موقع المحطة '+d.stationNo+' المسجّل'};
  var cand=[];if(d.stationNo)cand.push(d.stationNo);if(hv&&d.isoPoints)String(d.isoPoints).split(/\s*-\s*/).forEach(function(x){if(x)cand.push(x)});
@@ -625,6 +626,8 @@ function chConsult(m){var d=m.d,f={district:d.district,stationNo:d.stationNo,fee
  return res}
 async function chArea(i){var m=CH.msgs[i];if(!m||!m.card||m.done)return;var d=m.d,hv=m.t==='hv',key=[d.stationNo,d.feederNo,d.isoPoints].join('|');
  if(m.areaKey===key&&m.area)return;m.areaKey=key;
+ /* the GIS station directory loads lazily — wait for it here, or a station that is only in the directory reads «no location / not registered» (user, 18-12-2026) */
+ if(REFst!=='ok'&&!chCoordsReg(d)){m.area={text:'جارٍ تحميل دليل مواقع المحطات…'};if(view==='chat')renderChat();await refReady();if(CH.msgs[i]!==m||m.done)return;if(m.areaKey!==key)return}
  var c=chCoords(d,hv);m.p=c?c.p:null;
  if(!c){m.area={text:'ما لقيت موقع للمحطة أو الرئيسي، اكتب الحي يدوياً ليتحدد الاستشاري.',bad:1};chConsult(m);if(view==='chat')renderChat();return}
  m.area={text:'جارٍ تحديد الحي من '+c.src+'…'};if(view==='chat')renderChat();
@@ -665,7 +668,7 @@ function chCard(m,i){var hv=m.t==='hv',ck=chCheck(m),dis=m.done?' disabled':'';
   (m.done?'<div class="ch-note ok">✓ '+esc(m.done)+'</div>'+(m.id?'<div class="ft" style="margin:6px 0 0"><button class="btn sm" data-open="'+m.t+'|'+esc(m.id)+'">فتح السجل</button></div>':''):
   ck.notes.map(function(x){return '<div class="ch-note '+x[0]+'">'+esc(x[1])+'</div>'}).join('')+
   '<div class="ft" style="margin:8px 0 0"><button class="btn pri" data-act="chsave:'+i+'"'+(ck.ok?'':' disabled')+'>'+ic('plus')+(ck.ex?'تحديث العطل':'تسجيل العطل')+'</button><button class="btn" data-act="chdrop:'+i+'">إلغاء</button></div>'+(m.err?'<div class="ch-note bad">'+esc(m.err)+'</div>':''))}
-function renderChat(){var hv=CH.typ==='hv';
+function renderChat(){if(REFst==='idle')loadRef(); /* start the GIS directory as soon as «تسجيل بلاغ» opens */var hv=CH.typ==='hv';
  if(!canWrite){$('#main').innerHTML='<div class="ph"><div><h1>تسجيل بلاغ</h1></div></div><div class="box warn">تسجيل البلاغات من الشات للمحرر والمدير فقط.</div>';return}
  var body=CH.msgs.length?CH.msgs.map(function(m,i){
    if(m.who==='me')return '<div class="ch-b me">'+esc(m.text)+'</div>';
