@@ -1165,6 +1165,8 @@ function recId(ek,d,existing){
  if(ek==='zones')return 'z_'+db.collection('zones').doc().id;
  return db.collection(E[ek].coll).doc().id;
 }
+function sameVal(a,b){var n=function(v){return v==null?'':typeof v==='object'?(Array.isArray(v)&&!v.length?'':JSON.stringify(v)):String(v).trim()};return n(a)===n(b)}
+function changedKeys(o,d){return Object.keys(d).filter(function(k){return k[0]!=='_'&&d[k]!==undefined&&!sameVal(o[k],d[k])})}
 async function save(ek,existing,force,setForce){
  var e=E[ek],r=readForm(ek,existing),err=$('#ferr');
  if(!db){err.innerHTML='<div class="box bad">قاعدة البيانات غير متاحة في هذا العرض.</div>';return}
@@ -1180,12 +1182,15 @@ async function save(ek,existing,force,setForce){
   if(e.fault&&!force&&S[ek].some(function(f){return f.faultNo===r.d.faultNo})){
    err.innerHTML='<div class="box warn"><b>رقم العطل '+esc(r.d.faultNo)+' مسجل مسبقاً في هذا القسم.</b><br>إن كان هذا عطلاً مختلفاً فاضغط حفظ مرة أخرى للمتابعة.</div>';setForce();return}
  }
- var data=Object.assign({},existing||{},r.d);delete data._id;delete data._ek;delete data._h;delete data._key;delete data._rep;delete data._repN;delete data._ks;delete data._kf;delete data._repBy;
+ /* two people editing the same record (user, 22-12-2026): only the fields changed in this form are saved, on top of the newest copy; the same field changed by both: the last one to save wins (user, 22-12-2026) */
+ var base=existing?(find(ek,id)||existing):null,mine=existing?changedKeys(existing,r.d):[];
+ var data=Object.assign({},existing?base:{});if(existing)mine.forEach(function(k){data[k]=r.d[k]});else Object.assign(data,r.d);delete data._id;delete data._ek;delete data._h;delete data._key;delete data._rep;delete data._repN;delete data._ks;delete data._kf;delete data._repBy;
  if(e.fault)applyRes(data,resolveFault(data));
  data.updatedAt=now();data.updatedBy=uid||'';if(!existing){data.createdAt=now();data.createdBy=uid}
  var btn=$('#fsave');btn.disabled=true;
  try{
-  await db.doc(e.coll+'/'+id).set(data);
+  if(existing){var patch={updatedAt:data.updatedAt,updatedBy:data.updatedBy};changedKeys(base,data).forEach(function(k){patch[k]=data[k]});mine.forEach(function(k){patch[k]=data[k]});await db.doc(e.coll+'/'+id).update(patch)}
+  else await db.doc(e.coll+'/'+id).set(data);
   logOp(existing?'تعديل':'إضافة',e,labelOf(ek,data));
   closeModal();toast('تم حفظ '+e.gen+' بنجاح');
   /* an edit of an open fault also updates its row in Excel (user, 16-12-2026) — only an existing row, never a new one */
