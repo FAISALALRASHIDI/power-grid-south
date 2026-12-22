@@ -1182,10 +1182,8 @@ async function save(ek,existing,force,setForce){
   if(e.fault&&!force&&S[ek].some(function(f){return f.faultNo===r.d.faultNo})){
    err.innerHTML='<div class="box warn"><b>رقم العطل '+esc(r.d.faultNo)+' مسجل مسبقاً في هذا القسم.</b><br>إن كان هذا عطلاً مختلفاً فاضغط حفظ مرة أخرى للمتابعة.</div>';setForce();return}
  }
- /* two people editing the same record (user, 22-12-2026): only the fields changed in this form are saved, on top of the newest copy; the same field changed by both asks first */
+ /* two people editing the same record (user, 22-12-2026): only the fields changed in this form are saved, on top of the newest copy; the same field changed by both: the last one to save wins (user, 22-12-2026) */
  var base=existing?(find(ek,id)||existing):null,mine=existing?changedKeys(existing,r.d):[];
- if(existing&&!force){var cf=mine.filter(function(k){return !sameVal(base[k],existing[k])&&!sameVal(base[k],r.d[k])});
-  if(cf.length){err.innerHTML='<div class="box warn"><b>تنبيه: موظف آخر عدّل نفس الخانة وأنت فاتح النموذج.</b><br>'+cf.map(function(k){var fl=e.fields.filter(function(f){return f.k===k})[0];return esc(fl?fl.l:k)+' — المحفوظ الآن: «'+esc([].concat(base[k]==null||base[k]===''?'فارغ':base[k]).join('، '))+'»'}).join('<br>')+'<br>اضغط حفظ مرة أخرى لاعتماد كتابتك، أو إلغاء لإبقاء المحفوظ.</div>';setForce();return}}
  var data=Object.assign({},existing?base:{});if(existing)mine.forEach(function(k){data[k]=r.d[k]});else Object.assign(data,r.d);delete data._id;delete data._ek;delete data._h;delete data._key;delete data._rep;delete data._repN;delete data._ks;delete data._kf;delete data._repBy;
  if(e.fault)applyRes(data,resolveFault(data));
  data.updatedAt=now();data.updatedBy=uid||'';if(!existing){data.createdAt=now();data.createdBy=uid}
