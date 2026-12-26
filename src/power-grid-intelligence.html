@@ -1949,9 +1949,9 @@ function planImport(ek,aoa){
   if(it.state!=='skip'){
    var ex=S[ek].filter(function(f){return String(f.taskNo||f.faultNo)===tk})[0];
    if(ex){
-    var ch=[];['actions','contractor','desc','isoPoints','feederNo','subscription','date','remaining','ada','direction'].forEach(function(k){if(d[k]&&!(k==='date'&&it.noDate)&&norm(String(ex[k]||'')).replace(/\s+/g,' ')!==norm(String(d[k])).replace(/\s+/g,' '))ch.push(k)});
+    var ch=[];['stationNo','actions','contractor','desc','isoPoints','feederNo','subscription','date','remaining','ada','direction'].forEach(function(k){if(d[k]&&!(k==='date'&&it.noDate)&&norm(String(ex[k]||'')).replace(/\s+/g,' ')!==norm(String(d[k])).replace(/\s+/g,' '))ch.push(k)});
     if(!isOpen(ex)){ch.push('status');d.status='تحت المعالجة'}
-    if(ch.length){it.state='upd';it.ex=ex;it.ch=ch;it.notes=['تحديث: '+ch.map(function(k){return({actions:'الإجراء',contractor:'المقاول',desc:'الوصف',isoPoints:'نقاط العزل',feederNo:'الرئيسية',subscription:'الاشتراك',date:'التاريخ',remaining:'الوقت المتبقي',ada:'ADA',direction:'الاتجاه',status:'إعادة فتح (عاد للملف)'})[k]}).join('، ')]}
+    if(ch.length){it.state='upd';it.ex=ex;it.ch=ch;it.notes=['تحديث: '+ch.map(function(k){return({stationNo:'المحطة ('+(ex.stationNo||'—')+' ← '+d.stationNo+')',actions:'الإجراء',contractor:'المقاول',desc:'الوصف',isoPoints:'نقاط العزل',feederNo:'الرئيسية',subscription:'الاشتراك',date:'التاريخ',remaining:'الوقت المتبقي',ada:'ADA',direction:'الاتجاه',status:'إعادة فتح (عاد للملف)'})[k]}).join('، ')]}
     else if(ex.source==='chat'){it.state='upd';it.ex=ex;it.ch=[];it.notes=['مسجل من الشات، يُربط بملف Excel']}else{it.state='skip';it.notes=['موجود ولا تغيير'];if(+ex.xRow!==d.xRow){it.xr=1;it.ex=ex}}
    }
   }
@@ -1961,17 +1961,22 @@ function planImport(ek,aoa){
  }
  return {items:items,map:map};
 }
+/* station number corrected in Excel (user, 27-12-2026): the fault takes the new station's district and consultant; a consultant chosen by hand stays */
+async function stMove(ek,f,d){var hv=ek==='hv',reg=S.stations.filter(function(s){return String(s.no)===String(d.stationNo)})[0]||{},q=Object.assign({},f,{stationNo:d.stationNo,region:reg.region||'',location:reg.address||reg.name||''}),od=await locDistrict(q,hv);
+ q.district=od||reg.district||'';var p={district:q.district,region:q.region,location:q.location};
+ if(f.consultantStatus!=='manual'&&!(f.consultant&&consList(false).indexOf(f.consultant)<0)){var res=locRes(q,od);if(res.status==='ok'&&res.consultant)applyRes(p,res)}
+ return p}
 async function commitImport(ek,plan){
  var e=E[ek],n=0,u=0,bad=0;try{await refReady()}catch(x){}
  for(var i=0;i<plan.items.length;i++){var it=plan.items[i];if(it.state==='skip'){if(it.xr&&it.ex){try{await db.doc(e.coll+'/'+it.ex._id).update({xRow:it.d.xRow})}catch(x){}}continue} /* keep the sheet row for the report order, silently */
   try{
    if(it.state==='upd'){
-    var p={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ex.source==='chat')p.source='excel';
+    var p={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};it.ch.forEach(function(k){p[k]=it.d[k]});if(it.ch.indexOf('stationNo')>=0)Object.assign(p,await stMove(ek,it.ex,it.d));if(it.ex.source==='chat')p.source='excel';
     await db.doc(e.coll+'/'+it.ex._id).update(p);u++;
    }else{
     /* never add a second copy of a task: the on-screen list can be stale right after a previous update (user, 09-12-2026), so ask the database itself first */
     var dq=null;try{var qs=await db.collection(e.coll).where('taskNo','==',String(it.d.taskNo)).get();qs.docs.forEach(function(q){if(!dq&&!q.data().deleted)dq=q})}catch(x){}
-    if(dq){var p2={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};['actions','contractor','desc','isoPoints','feederNo','subscription','remaining','ada','direction'].forEach(function(k){if(it.d[k])p2[k]=it.d[k]});
+    if(dq){var p2={updatedAt:now(),updatedBy:uid||'',xRow:it.d.xRow};['actions','contractor','desc','isoPoints','feederNo','subscription','remaining','ada','direction'].forEach(function(k){if(it.d[k])p2[k]=it.d[k]});if(it.d.stationNo&&String(dq.data().stationNo||'')!==it.d.stationNo){p2.stationNo=it.d.stationNo;Object.assign(p2,await stMove(ek,dq.data(),it.d))}
      await db.doc(e.coll+'/'+dq.id).update(p2);u++;continue}
     var data=Object.assign({},it.d),od=await locDistrict(data,ek==='hv');if(od)data.district=od;
     var res=locRes(data,od);applyRes(data,res);
